@@ -12,7 +12,7 @@ uniform highp sampler2D paths;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 uniform vec4 roll;
-uniform vec3 field;
+uniform vec3 field;uniform bool figured;
 varying vec3 dye;
 varying vec4 fibre;
 vec4 path(int row,int i){return texelFetch(paths,ivec2(clamp(i,0,n),row),0);}
@@ -62,6 +62,15 @@ const bend = `
  float u=clamp((t-.17)/.66,0.,1.);
  objectNormal=normalize(radial-vec3(dir,0.)*radial.z*slope*6.*u*(1.-u)/.66);
  dye*=1.-.3*smoothstep(0.,R,-center.z);
+ if(figured){
+ // Cotton compresses into the available pitch. Shade the underside and
+ // recess single binding points between neighbouring longer floats.
+ yarnPosition.xy+=(yarnPosition.xy-center.xy)*pressure*(spec.w==0.?.075:.06);
+ float before=path(row,i-1).z,after=path(row,i+2).z;
+ float bind=mix(min(-before,-b.z),min(-a.z,-after),t);
+ dye*=1.-.58*smoothstep(0.,R,-center.z);
+ dye*=1.-.44*smoothstep(0.,R,bind)*smoothstep(0.,R,center.z);
+ }
  // Shared spatial shear F(x,y,z) = (x,y,z+h(x,y)). Equal XY receives
  // exactly the same lift. Transform normals by the inverse transpose.
  if(roll.x!=0.){
@@ -146,6 +155,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     stamp = "";
   const uniforms = {
     woven: { value: false },
+    figured: { value: false },
     roll: { value: new T.Vector4() },
     field: { value: new T.Vector3() },
     paths: { value: paths },
@@ -251,6 +261,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           count,
           focus,
         } = fabric.update(stage, s, width);
+        uniforms.figured.value = stage.draft.figured;
         const diag = stage.camera !== "Front";
         const f = framing(
           stage.draft,

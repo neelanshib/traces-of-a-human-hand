@@ -1,3 +1,4 @@
+import { chart, design, figured } from "./textile";
 import { choreography, framing as weaveFraming } from "./choreography";
 import { cotton } from "./palette.ts";
 import { draft, loom, patterns, type Draft } from "./draft";
@@ -91,7 +92,7 @@ const counts = [48, 60, 72, 84, 96];
 const requested = Number(query.get("count"));
 const count = counts.includes(requested)
   ? requested
-  : initialCamera(innerWidth).hero;
+  : fabricCamera(innerWidth).hero;
 const start = { ...defaults, count };
 const baselines = { ...initial, diameter: diameterAt(innerWidth) };
 const gaps = [12, 20, 28];
@@ -112,6 +113,11 @@ const typeDefaults = {
   subtitle: 100,
 };
 const paperDefaults = { scale: 100, edge: 32 };
+function fabricCamera(w: number) {
+  const base = initialCamera(w);
+  const finalPx = Math.max(2, Math.min(4.8, w / 370));
+  return { ...base, finalPx, endZoom: finalPx / diameterAt(w), gap: 12 };
+}
 function Lab() {
   const [type, setType] = useState(typeDefaults),
     [paper, setPaper] = useState(paperDefaults),
@@ -130,15 +136,15 @@ function Lab() {
   }, []);
 
   const [width, setWidth] = useState(innerWidth);
-  const [cam, setCam] = useState({ ...initialCamera(innerWidth), hero: count });
+  const [cam, setCam] = useState({ ...fabricCamera(innerWidth), hero: count });
   const sizing = plan(width, cam);
   const total = sizing.total;
   const live = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     function resizeScene() {
       if (innerWidth === width) return;
-      const next = initialCamera(innerWidth),
-        last = initialCamera(width);
+      const next = fabricCamera(innerWidth),
+        last = fabricCamera(width);
       adjust((v) =>
         v.diameter === diameterAt(width)
           ? { ...v, diameter: diameterAt(innerWidth) }
@@ -273,22 +279,29 @@ function Lab() {
   const progress = Math.min(100, aligned),
     weaving = Math.max(0, (aligned - 100) / 5);
   const [settings, configure] = useState(loom),
-    [preset, selectDraft] = useState<keyof typeof patterns>(
-      "Plain · indigo bands",
-    ),
+    [preset, selectDraft] = useState<keyof typeof patterns>(figured),
     [right, reverse] = useState(false),
     [debug, inspect] = useState(false),
     [camera, look] = useState("Front");
   const mobileMeter = useRef<HTMLSpanElement>(null);
   const report = useRef<HTMLDivElement>(null);
   const [effects, setEffects] = useState(choreography);
+  const [motif, setMotif] = useState(design),
+    [ivory, setIvory] = useState<string>(cotton.ivory),
+    [flat, flatten] = useState(false),
+    [preview, showPreview] = useState(false);
+  const draftCanvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({
+    motif,
+    ivory,
+    flat,
+    preview,
     effects,
     indigo,
     position,
     weaving,
     settings,
-    preset,
+    preset: preset as keyof typeof patterns,
     right,
     debug,
     camera,
@@ -313,6 +326,10 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      motif,
+      ivory,
+      flat,
+      preview,
       effects,
       indigo,
       position,
@@ -364,6 +381,7 @@ function Lab() {
       restore = false,
       iteration = -1,
       started = 0;
+    let original: { dye: string; indigo: boolean }[] = [];
     const phases: number[] = [];
     const advance = clock(),
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -373,6 +391,7 @@ function Lab() {
       hud.width = innerWidth;
       hud.height = innerHeight;
       w = create(innerWidth, innerHeight, { ...state.current.c, count: total });
+      original = w.map(({ dye, indigo }) => ({ dye, indigo }));
       layers = identify(w);
       cancel();
       touchLayer = contact(w, layers);
@@ -492,6 +511,8 @@ function Lab() {
       const zoom = zoomAt(a.cam, t);
       if (a.dirty) {
         const key = [
+          a.preset,
+          ...Object.values(a.motif),
           ...Object.values(a.movement),
           ...Object.values(a.f),
           ...Object.values(a.cam),
@@ -507,7 +528,27 @@ function Lab() {
         if (key !== layout) {
           layout = key;
           prev = -1;
+          w.forEach((r, i) => Object.assign(r, original[i]));
           layoutScene(w, innerWidth, innerHeight, c, a.f, a.cam);
+          // Resolve the whole warp once before drawing the hero. Keep the original
+          // distance-based slot assignment. Nothing here depends on scroll position.
+          const blue =
+            a.preset === figured
+              ? chart(innerWidth, innerHeight, w.length, 1, a.motif).blue
+              : null;
+          w.slice()
+            .sort((x, y) => x.warpX - y.warpX)
+            .forEach((r, col) => {
+              const id = r.id - 1;
+              if (blue) {
+                r.indigo = blue[col];
+                r.dye = r.indigo ? cotton.indigo : cotton.ivory;
+              }
+              layers[id].colour = r.dye;
+              const copy = touchLayer.displayed[id];
+              copy.indigo = r.indigo;
+              copy.dye = r.dye;
+            });
         }
       }
       if (prev !== t) {
@@ -530,6 +571,7 @@ function Lab() {
       if (a.dirty) {
         const lens = {
           indigo: a.indigo,
+          ivory: a.ivory,
           ...s,
           zoom,
           final: a.cam.finalPx / (s.diameter * a.cam.endZoom),
@@ -546,14 +588,16 @@ function Lab() {
                   ? 0.5
                   : 0
               : a.weaving / 100;
-        if (t === 1 && (iteration < 0 || testingCloth)) {
+        if ((t === 1 || a.preview) && (iteration < 0 || testingCloth)) {
           const key = [
             a.preset,
             a.right,
             innerHeight,
             innerWidth,
             a.cam.finalPx,
-            zoom,
+            a.cam.endZoom,
+            a.ivory,
+            a.indigo,
             a.settings.spacing,
             a.settings.rows,
             a.settings.diameter,
@@ -566,14 +610,31 @@ function Lab() {
               .sort((x, y) => x.warpX - y.warpX)
               .map((r) => r.dye);
             textile = draft(
-              innerWidth / zoom,
-              innerHeight / zoom,
+              innerWidth / a.cam.endZoom,
+              innerHeight / a.cam.endZoom,
               colors,
-              a.cam.finalPx / zoom,
+              a.cam.finalPx / a.cam.endZoom,
               a.settings,
               a.preset,
               a.right,
+              a.motif,
             );
+            if (draftCanvas.current) {
+              const tile = draftCanvas.current;
+              tile.width = textile.columns;
+              tile.height = textile.rows.length;
+              const brush = tile.getContext("2d")!;
+              const d = textile;
+              d.rows.forEach((r, j) =>
+                d.warp.forEach((dye, i) => {
+                  const top =
+                    d.sign(j, i) > 0 ? r.indigo : dye === cotton.indigo;
+                  brush.fillStyle = top ? a.indigo : a.ivory;
+                  brush.fillRect(i, j, 1, 1);
+                }),
+              );
+              tile.style.aspectRatio = String(d.width / d.height);
+            }
           }
         }
         const stage =
@@ -582,12 +643,16 @@ function Lab() {
           (iteration < 0 || testingCloth) &&
           textile
             ? {
-                motion: a.simple ? undefined : a.effects,
+                motion: a.simple
+                  ? undefined
+                  : a.flat && !a.clean
+                    ? { ...a.effects, zoom: false, curve: false }
+                    : a.effects,
                 draft: textile,
                 settings: a.settings,
                 progress: q,
                 debug: a.debug && !a.clean,
-                camera: a.clean ? "Front" : a.camera,
+                camera: a.clean || a.flat ? "Front" : a.camera,
               }
             : undefined;
         view.draw(
@@ -985,7 +1050,7 @@ function Lab() {
               <button
                 onClick={() => {
                   set(start);
-                  setCam(initialCamera(innerWidth));
+                  setCam(fabricCamera(innerWidth));
                   adjust({ ...baselines, diameter: diameterAt(innerWidth) });
                   go(0);
                   frameSet(frames[names[0]]);
@@ -996,7 +1061,11 @@ function Lab() {
                   setMotion(motion);
                   configure(loom);
                   setEffects(choreography);
-                  selectDraft("Plain · indigo bands");
+                  selectDraft(figured);
+                  setMotif(design);
+                  setIvory(cotton.ivory);
+                  flatten(false);
+                  showPreview(false);
                   look("Front");
                   reverse(false);
                   inspect(false);
@@ -1025,6 +1094,146 @@ function Lab() {
                 checked={textOn}
                 onChange={() => letter(!textOn)}
               />
+            </label>
+            <h3>Textile Pattern</h3>
+            <label>
+              Pattern preset
+              <select
+                value={preset}
+                onChange={(e) =>
+                  selectDraft(e.target.value as keyof typeof patterns)
+                }
+              >
+                {Object.keys(patterns).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Flat frontal view
+              <input
+                type="checkbox"
+                checked={flat}
+                onChange={(e) => {
+                  flatten(e.target.checked);
+                  if (e.target.checked) go(600);
+                }}
+              />
+            </label>
+            <label>
+              Weave-draft preview
+              <input
+                type="checkbox"
+                checked={preview}
+                onChange={(e) => showPreview(e.target.checked)}
+              />
+            </label>
+            <canvas
+              ref={draftCanvas}
+              hidden={!preview}
+              aria-label="Draft face by intersection"
+              style={{
+                position: "static",
+                width: "100%",
+                height: "auto",
+                maxHeight: "32dvh",
+                objectFit: "contain",
+                imageRendering: "pixelated",
+              }}
+            />
+            <label>
+              Intersection debug
+              <input
+                type="checkbox"
+                checked={debug}
+                onChange={(e) => inspect(e.target.checked)}
+              />
+            </label>
+            {fields(
+              {
+                primary: ["Primary scale", 0.75, 1.08, 0.01],
+                secondary: ["Secondary scale", 0.7, 1.35, 0.01],
+                spacing: ["Repeat spacing", 0.95, 1.4, 0.01],
+                panel: ["Side panel width", 0.7, 1.08, 0.01],
+                border: ["Border width", 0.6, 1.6, 0.05],
+                repeats: ["Repeats (0 auto)", 0, 7, 1],
+              },
+              motif,
+              setMotif,
+            )}
+            <label>
+              Indigo dye
+              <input
+                type="color"
+                value={indigo}
+                onChange={(e) => setIndigo(e.target.value)}
+              />
+            </label>
+            <label>
+              Ivory dye
+              <input
+                type="color"
+                value={ivory}
+                onChange={(e) => setIvory(e.target.value)}
+              />
+            </label>
+            <label>
+              Warp density
+              <input
+                type="range"
+                min={cam.hero + 2}
+                max={400}
+                value={total}
+                onChange={(e) =>
+                  setCam({
+                    ...cam,
+                    override: +e.target.value,
+                    finalPx: width / (1.2 * +e.target.value),
+                  })
+                }
+              />
+              <output>{total}</output>
+            </label>
+            <label>
+              Weft density
+              <input
+                type="range"
+                min="0"
+                max="600"
+                value={settings.rows}
+                onChange={(e) =>
+                  configure({ ...settings, rows: +e.target.value })
+                }
+              />
+              <output>{settings.rows || "Auto"}</output>
+            </label>
+            <label>
+              Yarn diameter
+              <input
+                type="range"
+                min="2"
+                max="8"
+                step=".05"
+                value={cam.finalPx}
+                onChange={(e) =>
+                  setCam({ ...cam, finalPx: +e.target.value, override: 0 })
+                }
+              />
+              <output>{cam.finalPx.toFixed(2)}</output>
+            </label>
+            <label>
+              Interlacing depth
+              <input
+                type="range"
+                min="1"
+                max="1.3"
+                step=".01"
+                value={settings.depth}
+                onChange={(e) =>
+                  configure({ ...settings, depth: +e.target.value })
+                }
+              />
+              <output>{settings.depth}</output>
             </label>
             <h3>Weaving</h3>
             <p>

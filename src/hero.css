@@ -257,3 +257,10 @@ body {
     margin: 4px;
   }
 }
+
+.tools canvas[hidden] {
+  display: none;
+}
+.tools canvas {
+  touch-action: pan-y;
+}

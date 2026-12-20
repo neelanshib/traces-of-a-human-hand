@@ -1,9 +1,11 @@
+import { chart, design, figured, lifts } from "./textile.ts";
 // +1 places the weft towards the viewer. Repeat dimensions are independent of the camera.
 export const plain = [
   [1, -1],
   [-1, 1],
 ];
 export const patterns = {
+  [figured]: { matrix: plain, weft: "B" },
   "Plain · indigo bands": { matrix: plain, weft: "IIIIIBIBIIIIIBBB" },
   "Plain · ivory": { matrix: plain, weft: "I" },
   "Twill · test": {
@@ -20,7 +22,7 @@ export const warpSequence = "IIBBIIIBIB";
 export const loom = {
   rows: 0,
   diameter: 1,
-  spacing: 1.13,
+  spacing: 1.075,
   shed: 0.22,
   depth: 1.04,
   speed: 1,
@@ -41,6 +43,7 @@ export function draft(
   o: Options,
   preset: keyof typeof patterns,
   right: boolean,
+  motif = design,
 ) {
   const pattern = patterns[preset],
     columns = warp.length;
@@ -62,8 +65,11 @@ export function draft(
     seed: 37.19 * (i + 1),
     diameter: yarn,
   }));
-  const repeat = pattern.matrix;
+  const grid =
+    preset === figured ? chart(width, height, columns, count, motif) : null;
+  const repeat = grid ? lifts(grid, count) : pattern.matrix;
   return {
+    figured: !!grid,
     rows,
     columns,
     warp,
