@@ -179,6 +179,33 @@ html {
 .atmosphere {
   overflow: hidden;
 }
+.touch-cursor[data-lens="on"]:not([hidden]) {
+  display: block;
+}
+.touch-cursor[data-lens="on"]::before {
+  z-index: 1;
+  border-width: var(--stroke);
+  box-shadow: 0 1px 4px rgb(0 0 0 / var(--shade));
+}
+.touch-cursor[data-lens="on"]::after {
+  opacity: var(--dot);
+}
+.touch-cursor canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: var(--diameter);
+  height: var(--diameter);
+  pointer-events: none;
+}
+.touch-cursor canvas[hidden] {
+  display: none;
+}
+canvas:focus-visible {
+  outline: 2px solid #efe4d2;
+  outline-offset: -3px;
+}
 .touch-cursor {
   position: fixed;
   top: 0;
@@ -258,6 +285,13 @@ body {
   }
 }
 
+.tools section > div {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+canvas[aria-keyshortcuts] {
+  touch-action: pan-y pinch-zoom;
+}
 .tools canvas[hidden] {
   display: none;
 }

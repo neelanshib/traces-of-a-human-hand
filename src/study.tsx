@@ -1,3 +1,5 @@
+import { lensDefaults, weaveEnd } from "./lens";
+import { explorer } from "./explore";
 import { tempo, alignment, pace, positionAt, scrollAt } from "./tempo";
 import { chart, design, figured } from "./textile";
 import { choreography, framing as weaveFraming } from "./choreography";
@@ -173,36 +175,41 @@ function Lab() {
   const [air, lighting] = useState(52),
     [grain, noise] = useState(4);
   const [timing, setTiming] = useState(tempo);
+  const [glass, setGlass] = useState(lensDefaults);
+  const glassRef = useRef(glass);
+  glassRef.current = glass;
+  const macro = useRef<HTMLCanvasElement>(null),
+    readLens = useRef<HTMLDivElement>(null);
+  const scrollLimit = () =>
+    weaveEnd(
+      document.documentElement.scrollHeight - innerHeight,
+      innerHeight,
+      glassRef.current,
+    );
   const go = (v: number) => {
     scrub(null);
     slide(v);
-    window.scrollTo(
-      0,
-      scrollAt(
-        v,
-        innerHeight,
-        document.documentElement.scrollHeight - innerHeight,
-      ),
-    );
+    window.scrollTo(0, scrollAt(v, innerHeight, scrollLimit()));
   };
   useEffect(() => {
     let size = innerWidth + ":" + innerHeight;
-    let priorY=scrollY;
+    let priorY = scrollY;
     function scroll() {
-      if(scrollY!==priorY)scrub(null); priorY=scrollY;
+      if (
+        glassRef.current.explore &&
+        glassRef.current.zoom !== 2 &&
+        scrollY >= scrollLimit()
+      )
+        state.current.dirty = true;
+      if (scrollY !== priorY) scrub(null);
+      priorY = scrollY;
       if (size !== innerWidth + ":" + innerHeight) return;
-      slide(
-        positionAt(
-          scrollY,
-          innerHeight,
-          document.documentElement.scrollHeight - innerHeight,
-        ),
-      );
+      slide(positionAt(scrollY, innerHeight, scrollLimit()));
     }
     function keys(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key.toLowerCase() === "h") hide((x) => !x);
-      if (e.key === "Escape") hide(true);
+      if (e.key === "Escape" && !pointer.current?.dataset.lens) hide(true);
       if (
         ["a", "b", "c"].includes(e.key.toLowerCase()) &&
         !(e.target instanceof HTMLSelectElement)
@@ -306,10 +313,12 @@ function Lab() {
   React.useLayoutEffect(() => {
     document.body.style.setProperty(
       "--weaving-distance",
-      timing.distance * timing.multiplier + "dvh",
+      timing.distance * timing.multiplier +
+        (glass.explore ? glass.distance : 0) +
+        "dvh",
     );
     if (position > 100) go(position);
-  }, [timing.distance, timing.multiplier]);
+  }, [timing.distance, timing.multiplier, glass.distance, glass.explore]);
   const [settings, configure] = useState(loom),
     [preset, selectDraft] = useState<keyof typeof patterns>(figured),
     [right, reverse] = useState(false),
@@ -404,6 +413,12 @@ function Lab() {
       signature = "";
     let touchLayer: ReturnType<typeof contact>;
     const icon = pointer.current!;
+    const lensInput = explorer(
+      el,
+      icon,
+      macro.current!,
+      () => glassRef.current,
+    );
     let down: Position | undefined, owner: number | undefined;
     let cursor: Position | undefined,
       frame = 0,
@@ -446,6 +461,7 @@ function Lab() {
         el.releasePointerCapture(owner);
       owner = undefined;
       cursor = undefined;
+      if (icon.dataset.lens) return;
       icon.hidden = true;
       el.style.cursor = "";
     }
@@ -602,6 +618,7 @@ function Lab() {
       }
       if (touchLayer.tick((now - last) / 1000, a.feel, t)) a.dirty = true;
       last = now;
+      const changed = a.dirty;
       if (a.dirty) {
         const lens = {
           indigo: a.indigo,
@@ -707,6 +724,31 @@ function Lab() {
                 camera: a.clean || a.flat ? "Front" : a.camera,
               }
             : undefined;
+        if (
+          stage?.motion?.zoom &&
+          q === 1 &&
+          glassRef.current.explore &&
+          glassRef.current.zoom !== 2
+        ) {
+          const free = Math.max(
+            0,
+            Math.min(
+              1,
+              (scrollY - scrollLimit()) /
+                Math.max(1, (innerHeight * glassRef.current.distance) / 100),
+            ),
+          );
+          const l = stage.motion.lens;
+          stage.motion = {
+            ...stage.motion,
+            lens: {
+              ...l,
+              end:
+                l.end +
+                (glassRef.current.zoom - l.end) * free * free * (3 - 2 * free),
+            },
+          };
+        }
         view.draw(
           lens,
           !a.clean && a.probe.material ? frozenMode.current : a.mode,
@@ -841,6 +883,15 @@ function Lab() {
         a.dirty = restore;
         restore = false;
       }
+      lensInput.tick(
+        now,
+        view,
+        t >= 0.985 && iteration < 0,
+        changed,
+        a.simple,
+        a.feel.cursorSize,
+        readLens.current,
+      );
       frame = requestAnimationFrame(loop);
     }
     resize();
@@ -876,6 +927,7 @@ function Lab() {
       window.removeEventListener("scroll", scrolling);
       window.removeEventListener("blur", cancel);
       cancel();
+      lensInput.dispose();
       cancelAnimationFrame(frame);
       view.dispose();
     };
@@ -946,8 +998,15 @@ function Lab() {
           }}
         />
       </div>
-      <div ref={pointer} hidden className="touch-cursor" aria-hidden="true" />
-      <canvas ref={ref} aria-label="3D cotton yarn" />
+      <div ref={pointer} hidden className="touch-cursor" aria-hidden="true">
+        <canvas hidden ref={macro} />
+      </div>
+      <canvas
+        ref={ref}
+        tabIndex={0}
+        aria-keyshortcuts="M ArrowLeft ArrowRight ArrowUp ArrowDown Escape"
+        aria-label="3D cotton yarn. On woven cloth press M for magnification, arrow keys to move and Escape to dismiss."
+      />
       <canvas
         ref={overlay}
         style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
@@ -1115,6 +1174,15 @@ function Lab() {
                   configure(loom);
                   setTiming(tempo);
                   setEffects(choreography);
+                  setGlass(lensDefaults);
+                  setProbe({
+                    lock: false,
+                    material: false,
+                    full: false,
+                    light: false,
+                    entry: false,
+                  });
+                  scrub(null);
                   selectDraft(figured);
                   setMotif(design);
                   setIvory(cotton.ivory);
@@ -1149,6 +1217,76 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Magnification</h3>
+            <div ref={readLens}>
+              M to inspect · Arrow keys to move · Esc to dismiss
+            </div>
+            {(
+              [
+                ["enabled", "Enable magnification"],
+                ["responsive", "Responsive diameter"],
+                ["adaptive", "Adaptive LOD"],
+                ["explore", "Exploration stage"],
+                ["compare", "Compare normal view"],
+                ["freeze", "Freeze lens position"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <input
+                  type="checkbox"
+                  checked={glass[k]}
+                  onChange={(e) =>
+                    setGlass({ ...glass, [k]: e.target.checked })
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              Border colour
+              <input
+                type="color"
+                value={glass.color}
+                onChange={(e) => setGlass({ ...glass, color: e.target.value })}
+              />
+            </label>
+            {(
+              [
+                ["onset", "Expansion onset (%)", 0, 99, 1],
+                ["threshold", "Full activation (%)", 1, 100, 1],
+                ["expand", "Activation (ms)", 0, 1000, 10],
+                ["collapse", "Deactivation (ms)", 0, 1000, 10],
+                ["diameter", "Lens diameter", 100, 500, 5],
+                ["magnification", "Local magnification", 1, 6, 0.1],
+                ["border", "Border thickness", 0, 3, 0.25],
+                ["shadow", "Border shadow", 0, 0.6, 0.01],
+                ["damping", "Tracking damping (ms)", 0, 100, 1],
+                ["resolution", "Macro geometry resolution", 4, 14, 1],
+                ["fibres", "Fibre detail", 0, 1.5, 0.05],
+                ["scale", "Local render resolution", 0.5, 2, 0.1],
+                ["bias", "Material detail bias", 0.5, 1.5, 0.05],
+                ["contact", "Contact shadow intensity", 0, 1.5, 0.05],
+                ["hold", "Touch hold (ms)", 200, 800, 10],
+                ["mobile", "Mobile diameter", 100, 220, 5],
+                ["offset", "Touch offset", 0, 180, 2],
+                ["slop", "Touch movement threshold", 3, 30, 1],
+                ["distance", "Exploration (vh)", 10, 300, 5],
+                ["zoom", "Exploration zoom", 1, 3, 0.05],
+              ] as const
+            ).map(([k, label, min, max, step]) => (
+              <label key={k}>
+                {label}
+                <input
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={glass[k]}
+                  onChange={(e) => setGlass({ ...glass, [k]: +e.target.value })}
+                />
+                <output>{glass[k]}</output>
+              </label>
+            ))}
             <h3>Transition diagnostics</h3>
             <div ref={resolution} />
             <label>

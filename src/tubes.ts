@@ -1,3 +1,5 @@
+import { region, textilePoint, type Lens } from "./lens.ts";
+import { beat } from "./weave.ts";
 import { seamAt } from "./seam.ts";
 import { framing } from "./choreography";
 import { applyDye, type DyeOverride } from "./palette.ts";
@@ -10,6 +12,7 @@ import type { Layers, Parameters } from "./spatial";
 // gl_InstanceID selects a row and a helical ply. Only the texture is streamed.
 const vertex = `
 uniform highp sampler2D paths,alignedPaths;
+uniform vec4 localRows,localGrid;uniform float contactBias;
 uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
 uniform int alignedN,alignedSteps;
 uniform float twist,detail;uniform bool woven;
@@ -23,18 +26,25 @@ vec4 dataAt(int row,int i){return texelFetch(paths,ivec2(n+i,row),0);}
 `;
 const bend = `
  int row=gl_InstanceID/plies;
+ bool macroPass=localGrid.x>0.;
+ bool warpBand=float(row)<localRows.y;
+ if(macroPass) row=warpBand?row+int(localRows.x):row+int(localRows.z-localRows.y);
  vec4 spec=dataAt(row,1);
  float index=position.y*float(n);
  bool tail=false;
  if(woven){
  float lengthInKnots=dataAt(row,2).w;
- if(spec.w==0.){
+ if(macroPass){
+   index=(warpBand?localGrid.y:localRows.x)+floor(position.y*localGrid.x+.5)/localGrid.z;
+   index=min(index,warpBand?localGrid.w:lengthInKnots+1.);
+ }
+ if(spec.w==0.&&!macroPass){
    float ring=floor(position.y*seam.w+.5);
    float start=max(0.,seam.x*seam.y+1.);
    tail=ring>=start;
    index=tail ? min(float(alignedSteps),seam.z+ring-start)/float(alignedSteps)*float(alignedN) : ring/seam.y;
  }else{
- index=min(floor(position.y*seam.w+.5)/seam.y,lengthInKnots+1.);
+ if(!macroPass)index=min(floor(position.y*seam.w+.5)/seam.y,lengthInKnots+1.);
  if(spec.w!=0.){
  float cut=abs(spec.w)*(lengthInKnots+1.);
  index=spec.w>0.?min(index,cut):max(index,lengthInKnots+1.-cut);
@@ -78,7 +88,7 @@ const bend = `
  float slope=(b.z-a.z)/max(.001,length(b.xy-a.xy));
  float u=clamp((t-.17)/.66,0.,1.);
  objectNormal=normalize(radial-vec3(dir,0.)*radial.z*slope*6.*u*(1.-u)/.66);
- dye*=1.-.3*smoothstep(0.,R,-center.z);
+ dye*=1.-.3*contactBias*smoothstep(0.,R,-center.z);
  if(figured){
  // Cotton compresses into the available pitch. Shade the underside and
  // recess single binding points between neighbouring longer floats.
@@ -171,6 +181,9 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   let sheet: ReturnType<typeof grid> | undefined,
     stamp = "";
   const uniforms = {
+    localRows: { value: new T.Vector4() },
+    localGrid: { value: new T.Vector4(0, 0, 0, 0) },
+    contactBias: { value: 1 },
     alignedPaths: { value: paths },
     alignedN: { value: n },
     alignedSteps: { value: 240 },
@@ -217,16 +230,25 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     vertexColors: true,
     depthWrite: false,
   });
-  strand.onBeforeCompile=(shader)=>{
- Object.assign(shader.uniforms,{roll:uniforms.roll,field:uniforms.field,woven:uniforms.woven});
- shader.vertexShader="uniform vec4 roll;uniform vec3 field;uniform bool woven;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+  strand.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      roll: uniforms.roll,
+      field: uniforms.field,
+      woven: uniforms.woven,
+    });
+    shader.vertexShader =
+      "uniform vec4 roll;uniform vec3 field;uniform bool woven;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
  vec3 transformed=position;
  if(woven&&roll.x!=0.){
  float x=(position.x-field.x)/field.y,y=-position.y/field.z;
  float r=x-roll.w*(.38-.54*y);
  transformed.z+=roll.x*(.85-.74*r*r+.12*x*y-.18*y*y)*smoothstep(0.,roll.z,roll.y+position.y);
- }`);
- };
+ }`,
+      );
+  };
   const coords = new T.BufferAttribute(
     new Float32Array(world.length * (3 * n + 12) * 36),
     3,
@@ -242,12 +264,133 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   scene.add(lines);
   const color = new T.Color();
   const gl = renderer.getContext();
+  let local: T.WebGLRenderer | undefined,
+    patch: ReturnType<typeof grid> | undefined,
+    patchKey = "",
+    frame:
+      | {
+          stage: Stage;
+          total: number;
+          top: number;
+          completion: number;
+          relative: number;
+        }
+      | undefined;
+  const eye = new T.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
   const pixel = new Uint8Array(4);
   return {
+    sample(x: number, y: number) {
+      if (!frame) return;
+      const d = frame.stage.draft,
+        p = textilePoint(x, y, width, camera.zoom, frame.top);
+      return {
+        ...p,
+        completion: frame.completion,
+        relative: frame.relative,
+        inside:
+          Math.abs(p.x - width / 2) <= d.width / 2 &&
+          p.y >= 0 &&
+          p.y <= frame.completion * d.height,
+      };
+    },
+    magnify(
+      canvas: HTMLCanvasElement,
+      x: number,
+      y: number,
+      size: number,
+      mag: number,
+      o: Lens,
+      diameter: number,
+    ) {
+      if (!frame) return;
+      const d = frame.stage.draft,
+        p = textilePoint(x, y, width, camera.zoom, frame.top);
+      const radius = size / (2 * camera.zoom * mag);
+      const cols = region(
+        p.x - width / 2 + d.width / 2,
+        radius,
+        d.step,
+        d.columns,
+      );
+      const rows = region(p.y, radius, d.pitch, d.rows.length);
+      const wefts = Math.max(
+        0,
+        Math.min(rows.count, frame.total - d.columns - rows.start),
+      );
+      const pixels = Math.min(
+        1024,
+        Math.round(diameter * o.scale * Math.min(2, devicePixelRatio)),
+      );
+      if (!local)
+        local = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      if (canvas.width !== pixels) local.setSize(pixels, pixels, false);
+      eye.position.set(p.x, -p.y, 2200);
+      eye.zoom = 1 / radius;
+      eye.updateProjectionMatrix();
+      const quality = Math.round(o.resolution);
+      const sides = o.adaptive
+        ? Math.max(
+            4,
+            Math.min(
+              quality,
+              // Use final projected size throughout the approach to avoid
+              // changing facet count as the lens or camera expands.
+              Math.ceil(
+                d.diameter *
+                  (width / d.width) *
+                  (frame.stage.motion?.lens.end ?? 1) *
+                  o.magnification *
+                  0.6,
+              ),
+            ),
+          )
+        : quality;
+      // Round capacity up to avoid allocating fresh buffers for every pixel moved.
+      const steps =
+        Math.ceil((Math.max(cols.count, rows.count) + 2) / 16) * 16 * quality;
+      const key = [steps, sides].join();
+      if (key !== patchKey) {
+        patch?.dispose();
+        patch = grid(steps, sides);
+        patchKey = key;
+      }
+      const original = mesh.geometry,
+        detail = uniforms.detail.value,
+        fuzz = uniforms.fuzziness.value;
+      try {
+        mesh.geometry = patch!;
+        patch!.instanceCount = (cols.count + wefts) * uniforms.plies.value;
+        uniforms.localRows.value.set(
+          cols.start,
+          cols.count,
+          d.columns + rows.start,
+          0,
+        );
+        uniforms.localGrid.value.set(
+          steps,
+          rows.start,
+          quality,
+          d.rows.length + 1,
+        );
+        uniforms.contactBias.value = o.contact;
+        uniforms.detail.value = detail * o.bias;
+        uniforms.fuzziness.value = fuzz * o.fibres;
+        local.render(scene, eye);
+      } finally {
+        mesh.geometry = original;
+        uniforms.localGrid.value.x = 0;
+        uniforms.detail.value = detail;
+        uniforms.fuzziness.value = fuzz;
+        uniforms.contactBias.value = 1;
+      }
+      return sides + " sides / " + quality + " steps · " + pixels + " px";
+    },
     flush() {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
     dispose() {
+      patch?.dispose();
+      local?.dispose();
       fabric.dispose();
       sheet?.dispose();
       geometry.dispose();
@@ -266,6 +409,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       stage?: Stage,
       diagnostics?: { full: boolean; lock: boolean; info: HTMLElement | null },
     ) {
+      frame = undefined;
       camera.zoom = s.zoom;
       // OrthographicCamera zooms about the frustum centre. Keep that X,
       // translating only Y to keep the top supports above the frame.
@@ -443,6 +587,18 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           stage.draft.height,
         );
         if (!diag) {
+          const completed = beat(
+            stage.progress,
+            stage.draft,
+            stage.settings,
+          ).done;
+          frame = {
+            stage,
+            total: count,
+            top: f.top,
+            relative: f.factor,
+            completion: completed / stage.draft.rows.length,
+          };
           camera.zoom = s.zoom * f.factor;
           camera.position.y = height * (1 - 1 / camera.zoom) * 0.5 - f.top;
           camera.updateProjectionMatrix();
