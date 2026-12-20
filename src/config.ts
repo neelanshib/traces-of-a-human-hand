@@ -1,0 +1,40 @@
+export const defaults = {
+  count: 168,
+  length: 78,
+  variation: 23,
+  detail: 0.65,
+  thickness: 1.4,
+  segments: 42,
+  curvature: 1,
+  gravity: 850,
+  damping: 7,
+  bend: 0.22,
+  stiffness: 30,
+  radius: 90,
+  strength: 1,
+  maximum: 320,
+  iterations: 5,
+  threshold: 0.12,
+};
+export type Settings = typeof defaults;
+export const presets = {
+  "Lightweight yarn": defaults,
+  "Soft flexible thread": {
+    ...defaults,
+    thickness: 1.1,
+    gravity: 500,
+    bend: 0.07,
+    damping: 7.6,
+    stiffness: 28,
+    strength: 1.2,
+  },
+  "Heavier cord": {
+    ...defaults,
+    thickness: 1.9,
+    gravity: 1300,
+    bend: 0.52,
+    damping: 8,
+    stiffness: 36,
+    strength: 0.65,
+  },
+};

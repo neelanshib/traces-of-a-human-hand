@@ -1,0 +1,100 @@
+:root {
+  color-scheme: dark;
+  font: 13px system-ui;
+  color: #eeeae1;
+  accent-color: #d7c7aa;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+details {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  background: #222325fa;
+  border: 1px solid #494949;
+  border-radius: 9px;
+  max-height: calc(100dvh - 30px);
+  overflow: auto;
+}
+summary {
+  cursor: pointer;
+  padding: 10px 14px;
+}
+section {
+  padding: 0 12px 10px;
+  width: min(338px, calc(100vw - 58px));
+}
+select,
+button {
+  background: #363739;
+  border: 1px solid #515254;
+  padding: 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+}
+select {
+  width: 100%;
+}
+div:not(#root),
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 8px 0;
+}
+button {
+  flex: auto;
+}
+label {
+  min-height: 24px;
+}
+input {
+  width: 32%;
+  margin-left: auto;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  width: auto;
+}
+output {
+  text-align: right;
+  width: 33px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 390px) {
+  section {
+    font-size: 11px;
+  }
+  input {
+    width: 26%;
+  }
+}
+.progress {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  padding: 7px 13px;
+  margin: 0;
+  background: #201e1cee;
+  border: 1px solid #443f39;
+  border-radius: 9px;
+  width: min(300px, calc(100vw - 164px));
+  gap: 12px;
+}
+.progress input {
+  flex: 1;
+  min-width: 24px;
+}
+.progress output {
+  width: 38px;
+}
+details[open] {
+  bottom: 66px;
+  max-height: calc(100dvh - 80px);
+}
