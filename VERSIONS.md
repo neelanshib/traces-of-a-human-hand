@@ -12,6 +12,12 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | v2b | ec87b8c | Soft damping 7.6, stiffness 28, diagonal cleanup and dense drawing simplification. | Unverified reconstruction |
 | v2 | d8d3d60 | Opaque canvas, capped resolution and fewer dense-path samples. Single pinned end even on returning curves. | BL5uzLwV |
 | v3 | 40b1096 | 1.4 px ivory and indigo, fibre detail 0.65, hanging tips and second support on sagging spans. | wteucGWd |
+| v3-baseline | dd0e281 | Pre-refinement checkpoint. Identical playground to V3, with history tooling. Use the V3 preview. | wteucGWd |
+| v4 | 5f3a0c9 | Reference-guided curtain, shaded cotton plies, live layout controls and three visual presets. | BbBQLwvr |
+
+V4 preserves all 168 default IDs, dyes, weights, tones, opacity values, timing offsets, grain samples and warp columns from V3. The default Medium preset uses 3.6 px nominal thickness and 0.8 detail. Upper depth is 37, side depth 97, space 46, density 65 and indigo brightness 62. The two depth controls scale the main arcs and hanging bundles. Density adjusts gathering independently of count. The original motion settings are unchanged.
+
+V4 passed 11 tests including composition edits with live velocity and fixed supports. Browser review covered 0%, 25%, 50%, 75% and 100% warp. The 90-frame run averaged 48 fps at 1280 x 720 with 168 strands. The comparison viewer runs two separate canvases, so timings there may differ.
 
 V1 and V2 families were reconstructed from conversation source snapshots and patches. Listed JS hashes match recorded Vite outputs where available. These are local recovery commits, not original commits. Drafts share their family's later regression tests and may fail them. V3 is the exact working checkout saved before recovery. Previous material in V3 only changes rendering. Use V2 for the original geometry as well. Default gravity 850, damping 7, bending 0.22 and rest stiffness 30 stayed unchanged. Each tag stores parameters in src/config.ts and the associated solver and renderer. Unsaved live slider settings are not recoverable.
 

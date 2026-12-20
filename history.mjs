@@ -11,6 +11,7 @@ const versions = [
  ['v2b','Density test','Adjusted soft preset · reconstructed draft'],
  ['v2','Ivory curtain','0.9 px · free ends · before refinement'],
  ['v3','Indigo & ivory','1.4 px · supported spans · refined fibres'],
+ ['v4','Cotton curtain','3.6 px · textured plies · deeper side clusters'],
 ]
 const pages=new Map()
 for(const [id] of versions){
@@ -37,7 +38,7 @@ select{flex:1;min-width:0}small{padding:3px 15px 13px;color:#c4bdb1}iframe{flex:
 </style><main></main>
 <script>
 const versions=${JSON.stringify(versions)}
-for(const [i,initial] of ['v2','v3'].entries()){
+for(const [i,initial] of ['v3','v4'].entries()){
  const panel=document.createElement('section')
  panel.innerHTML='<header><select aria-label="Version '+(i+1)+'">${options}</select><a target="_blank" rel="noopener">Open ↗</a></header><small></small><iframe></iframe>'
  document.querySelector('main').append(panel)
