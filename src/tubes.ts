@@ -163,18 +163,17 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     },
     draw(s: Parameters, mode: number, track: number, depth: boolean) {
       camera.zoom = s.zoom;
-      camera.position.set(
-        width * (1 - 1 / s.zoom) * 0.5,
-        -height * (1 - 1 / s.zoom) * 0.5,
-        2200,
-      );
+      // OrthographicCamera zooms about the frustum centre. Keep that X,
+      // translating only Y to keep the top supports above the frame.
+      camera.position.set(0,height*(1-1/s.zoom)*.5,2200);
       camera.updateProjectionMatrix();
       key.intensity = s.power;
       fill.intensity = s.ambient;
       const phi = (s.direction * Math.PI) / 180;
       key.position.set(-Math.cos(phi), Math.sin(phi), 0.81);
       const plies = mode === 0 ? 1 : s.plies;
-      geometry.instanceCount = world.length * plies;
+      let submitted=0
+      const margin=80,half=width/(2*s.zoom)+margin;
       uniforms.plies.value = plies;
       uniforms.twist.value = s.twist;
       uniforms.detail.value = s.detail;
@@ -186,6 +185,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         const r = world[j],
           p = r.points,
           l = layers[j];
+        if(r.points.every(a=>a.x<width/2-half)||r.points.every(a=>a.x>width/2+half))continue
         const z = l.z * 900;
         color.set(l.colour);
         if (r.indigo) color.multiplyScalar(1 + s.blue * 0.035);
@@ -193,7 +193,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         if (depth) color.setHSL(0.54 - l.z * 0.66, 0.62, 0.55);
         if (track)
           track === r.id ? color.set("#ff7542") : color.multiplyScalar(0.19);
-        let offset = j * (n + 3) * 4,
+        let offset = submitted++ * (n + 3) * 4,
           arc = 0;
         for (let i = 0; i <= n; i++) {
           const a = p[i];
@@ -253,7 +253,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         array[offset++] = color.b;
         array[offset++] = 1;
       }
-      paths.needsUpdate = true;
+      geometry.instanceCount=submitted*plies;paths.needsUpdate = true;
       strand.opacity = 0.68 * s.detail * Math.min(1, (s.zoom * s.diameter) / 6);
       lint.setDrawRange(0, v);
       coords.needsUpdate = true;

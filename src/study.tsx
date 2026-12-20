@@ -6,7 +6,7 @@ import { disturb, type Position } from "./pointer";
 import { tubes } from "./tubes";
 import { initial, identify, projectLayers, type Parameters } from "./spatial";
 import "./style.css";
-import { frames, frameYarn, type Framing } from "./framing";
+import { frames, type Framing } from "./framing";
 import "./hero.css";
 const frameFields: Record<keyof Framing, [string, number, number, number]> = {
   width: ["Clear width (%)", 40, 76, 1],
@@ -72,12 +72,34 @@ const options: Record<keyof Parameters, [string, number, number, number]> = {
   shadow: ["Ply shadows", 0, 1, 0.05],
 };
 const query = new URLSearchParams(location.search);
+import {heroDiameter,initialCamera,plan,layoutScene,zoomAt,visibleCount,type Camera} from "./camera"
 const counts = [48, 60, 72, 84, 96];
 const requested = Number(query.get("count"));
 const count = counts.includes(requested) ? requested : 72;
 const start = { ...defaults, count };
-const baselines = { ...initial, diameter: 9 };
+const baselines = { ...initial, diameter: heroDiameter };
+const gaps=[12,20,28]
+const cameraFields: Record<keyof Camera,[string,number,number,number]>={
+ hero:["Hero yarn count",48,96,1],initialZoom:["Initial zoom",.75,1.4,.01],
+ endZoom:["Final zoom",.25,.95,.001],midpoint:["Zoom midpoint",.18,.82,.01],
+ finalPx:["Final diameter (px)",2,8,.05],gap:["Gap (% diameter)",5,45,1],override:["Total (0 = auto)",0,400,1]
+}
 function Lab() {
+ const [width,setWidth]=useState(innerWidth)
+ const [cam,setCam]=useState({...initialCamera(innerWidth),hero:count})
+ const sizing=plan(width,cam)
+ const total=sizing.total
+ const live=useRef<HTMLSpanElement>(null)
+ useEffect(()=>{
+  function resizeScene(){
+   if(innerWidth===width)return
+   const next=initialCamera(innerWidth),last=initialCamera(width)
+   setCam(v=>({...v,finalPx:v.finalPx===last.finalPx?next.finalPx:v.finalPx,endZoom:v.endZoom===last.endZoom?next.endZoom:v.endZoom}))
+   setWidth(innerWidth)
+  }
+  window.addEventListener("resize",resizeScene)
+  return ()=>window.removeEventListener("resize",resizeScene)
+ },[width])
   const [f, frameSet] = useState(
     frames[
       names[query.get("frame") === "B" ? 1 : query.get("frame") === "C" ? 2 : 0]
@@ -169,7 +191,7 @@ function Lab() {
     [ring, showRing] = useState(false),
     [depth, map] = useState(false);
   const [run, measure] = useState(0);
-  const state = useRef({
+  const state = useRef({cam,
     f,
     c,
     s,
@@ -184,7 +206,7 @@ function Lab() {
     dirty: true,
   });
   useEffect(() => {
-    state.current = {
+    state.current = {cam,
       f,
       c,
       s,
@@ -220,7 +242,7 @@ function Lab() {
       view?.dispose();
       hud.width = innerWidth;
       hud.height = innerHeight;
-      w = create(innerWidth, innerHeight, state.current.c);
+      w = create(innerWidth, innerHeight, {...state.current.c,count:total});
       layers = identify(w);
       view = tubes(el, w, layers);
       prev = -1;
@@ -232,9 +254,10 @@ function Lab() {
     }
     function input(e: PointerEvent) {
       const a = state.current;
+      const zoom=zoomAt(a.cam,a.progress/100)
       const next = {
-        x: innerWidth / 2 + (e.clientX - innerWidth / 2) / a.s.zoom,
-        y: innerHeight / 2 + (e.clientY - innerHeight / 2) / a.s.zoom,
+        x: innerWidth / 2 + (e.clientX - innerWidth / 2) / zoom,
+        y: e.clientY / zoom,
         time: e.timeStamp,
       };
       const tap = e.type === "pointerdown" && e.pointerType === "touch";
@@ -263,9 +286,10 @@ function Lab() {
         t = iteration / 60;
         iteration++;
       }
+      const zoom=zoomAt(a.cam,t)
       if (a.dirty) {
         const key = [
-          ...Object.values(a.f),
+          ...Object.values(a.f),...Object.values(a.cam),
           c.length,
           c.upper,
           c.side,
@@ -278,17 +302,7 @@ function Lab() {
         if (key !== layout) {
           layout = key;
           prev = -1;
-          frameYarn(
-            w,
-            innerWidth,
-            innerHeight,
-            { ...c, upper: a.f.upper },
-            a.f,
-          );
-          w.forEach((r, i) => {
-            const x = (i + 0.5) / w.length;
-            r.warpX = innerWidth * (0.5 + (x - 0.5) * s.spacing);
-          });
+          layoutScene(w,innerWidth,innerHeight,c,a.f,a.cam)
         }
       }
       if (prev !== t) {
@@ -303,8 +317,8 @@ function Lab() {
       }
       last = now;
       if (a.dirty) {
-        projectLayers(layers, s, t);
-        view.draw(s, a.mode, a.track, a.depth);
+        const lens={...s,zoom,final:a.cam.finalPx/(s.diameter*a.cam.endZoom)};projectLayers(layers,lens,t);
+        view.draw(lens, a.mode, a.track, a.depth);
         if (iteration === 61) {
           view.flush();
           const msg =
@@ -320,9 +334,9 @@ function Lab() {
         }
         ctx.clearRect(0, 0, hud.width, hud.height);
         ctx.save();
-        ctx.translate(innerWidth / 2, innerHeight / 2);
-        ctx.scale(s.zoom, s.zoom);
-        ctx.translate(-innerWidth / 2, -innerHeight / 2);
+        ctx.translate(innerWidth / 2,0);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-innerWidth / 2,0);
         ctx.fillStyle = "#fc814e";
         ctx.strokeStyle = "#ffffff88";
         if (a.dots)
@@ -334,7 +348,8 @@ function Lab() {
           ctx.stroke();
         }
         ctx.restore();
-        const widths = layers.map((r) => r.projected * s.zoom);
+        live.current!.textContent=visibleCount(w,innerWidth,zoom)+" / "+total+" yarns · "+zoom.toFixed(2)+"×"
+        const widths = layers.filter((_,i)=>w[i].points.some(p=>Math.abs(p.x-innerWidth/2)<=innerWidth/(2*zoom))).map((r) => r.projected *zoom);
         const picked = layers[a.track - 1];
         readout.current!.textContent = picked
           ? "#" +
@@ -342,7 +357,7 @@ function Lab() {
             " · Z " +
             picked.z.toFixed(3) +
             " · " +
-            widths[a.track - 1].toFixed(2) +
+            (picked.projected*zoom).toFixed(2) +
             " px"
           : Math.min(...widths).toFixed(2) +
             "–" +
@@ -365,7 +380,7 @@ function Lab() {
       cancelAnimationFrame(frame);
       view.dispose();
     };
-  }, [version, c.count, c.segments, c.curvature]);
+  }, [version, total, c.segments, c.curvature]);
   function fields<K extends string>(
     spec: Record<K, [string, number, number, number]>,
     values: Record<K, number>,
@@ -373,6 +388,7 @@ function Lab() {
   ) {
     return (Object.keys(spec) as K[]).map((k) => {
       const [name, min, max, step] = spec[k];
+      if((Object.is(spec,options)&&["zoom","final","spacing","diameter"].includes(k)) || (Object.is(spec,sliders)&&k==="count") || (Object.is(spec,cameraFields)&&k==="override"))return null;
       if (
         [
           "thickness",
@@ -491,49 +507,13 @@ function Lab() {
               ),
             )}
           </select>
-          <select
-            aria-label="Yarn count preset"
-            value={c.count}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              set({ ...c, count: n });
-              if (track > n) highlight(0);
-            }}
-          >
-            {!counts.includes(c.count) && (
-              <option value={c.count}>{c.count} yarns</option>
-            )}
-            {counts.map((n) => (
-              <option value={n} key={n}>
-                {n} yarns
-              </option>
-            ))}
+          <select aria-label="Warp density" value={cam.override||!gaps.includes(cam.gap)?"":cam.gap} onChange={e=>setCam({...cam,gap:+e.target.value,override:0})}>
+           <option value="" disabled>Custom density</option>
+           {gaps.map((v,i)=><option value={v} key={v}>{["Tight","Balanced","Open"][i]} · {v}% gap</option>)}
           </select>
-          <button
-            aria-label="Zoom out"
-            onClick={() =>
-              adjust({
-                ...s,
-                zoom: Math.max(1, Math.round((s.zoom - 0.5) * 10) / 10),
-              })
-            }
-          >
-            −
-          </button>
-          <button
-            aria-label="Zoom in"
-            onClick={() =>
-              adjust({
-                ...s,
-                zoom: Math.min(5, Math.round((s.zoom + 0.5) * 10) / 10),
-              })
-            }
-          >
-            +
-          </button>
-          <span ref={readout} />
+          <span ref={live}/><span ref={readout} />
           <span title="Centre-to-centre spacing at full warp">
-            {((innerWidth * s.spacing * s.zoom) / c.count).toFixed(1)} px pitch
+            {sizing.pitch.toFixed(2)} px pitch
           </span>
           <button onClick={() => measure(run + 1)}>Benchmark</button>
           <span ref={meter} />
@@ -560,7 +540,7 @@ function Lab() {
               <button onClick={() => reset(version + 1)}>Reset</button>
               <button
                 onClick={() => {
-                  set(start);
+                  set(start);setCam(initialCamera(innerWidth));
                   adjust(baselines);
                   go(0);
                   frameSet(frames[names[0]]);
@@ -588,6 +568,11 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <label>Auto-fit warp count<input type="checkbox" checked={!cam.override} onChange={e=>setCam({...cam,override:e.target.checked?0:total})}/></label>
+            <label>Total scene yarns<input type="range" min={cam.hero+2} max={400} value={total} onChange={e=>setCam({...cam,override:+e.target.value})}/><output>{total}</output></label>
+            <label>Hero diameter (px)<input type="range" min="5" max="12" step=".05" value={s.diameter} onChange={e=>adjust({...s,diameter:+e.target.value})}/><output>{s.diameter}</output></label>
+            {fields(cameraFields,cam,(v)=>setCam({...v,override:v.gap!==cam.gap?0:v.override}))}
+            <p>Warp pitch {sizing.pitch.toFixed(2)} px · gap {sizing.gap.toFixed(2)} px ({Math.round(100*sizing.gap/cam.finalPx)}%)</p>
             {fields(frameFields, f, frameSet)}
             <label>
               Charcoal
@@ -632,7 +617,7 @@ function Lab() {
               <input
                 type="range"
                 min="0"
-                max={c.count}
+                max={total}
                 value={track}
                 onChange={(e) => highlight(+e.target.value)}
               />
