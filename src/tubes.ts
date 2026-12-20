@@ -121,8 +121,8 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       shade +
       shader.fragmentShader.replace("#include <color_fragment>", surface);
   };
-  const sample = world.length <= 24;
-  const geometry = grid(sample ? 384 : 176, sample ? 12 : 7);
+
+  const geometry = grid(384, 12);
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;
   scene.add(mesh);
@@ -134,7 +134,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     depthWrite: false,
   });
   const coords = new T.BufferAttribute(
-    new Float32Array(world.length * (3 * n + 12) * (sample ? 36 : 18)),
+    new Float32Array(world.length * (3 * n + 12) * 36),
     3,
   ).setUsage(T.DynamicDrawUsage);
   const colors = new T.BufferAttribute(
@@ -231,11 +231,14 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               colors.setXYZ(v++, color.r, color.g, color.b);
             };
             const size = d * s.fuzz * (0.46 + Math.abs(h));
-            const steps = sample ? 6 : 3;
+            const steps = 6;
             for (let k = 0; k < steps; k++) {
               for (let j = k; j <= k + 1; j++) {
                 const t = j / steps;
-                point(size * t, end ? .29*t*t : t*(1-t)*1.15+.12*t);
+                point(
+                  size * t,
+                  end ? 0.29 * t * t : t * (1 - t) * 1.15 + 0.12 * t,
+                );
               }
             }
           }

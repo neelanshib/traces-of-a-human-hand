@@ -14,10 +14,9 @@ export function create(width: number, height: number, c: Settings) {
     const tone = rand();
     const delay = rand() * 0.14;
     // Advance the v3 seed past its original anchor and length samples.
-    const originalTail = index % 6 === 0 || index === c.count - 1;
+    const originalTail = index % 6 === 0 || index === 167;
     const broad = index % 23 === 8 && !originalTail;
-    const draws =
-      4 + Number(broad) + 2 * Number(index !== 0 && index !== c.count - 1);
+    const draws = 4 + Number(broad) + 2 * Number(index !== 0 && index !== 167);
     for (let i = 0; i < draws; i++) rand();
     const phase = rand() * 6.28;
     const texture = Array.from({ length: c.segments + 1 }, () => noise());
@@ -45,8 +44,8 @@ export function create(width: number, height: number, c: Settings) {
     });
     return {
       id,
-      scale: spans[id]?.[4] ?? 0.68 + 0.58 * texture[5] ** 2,
-      suspended: !originalTail && texture[0] > 0.32,
+      scale: guideFor(id)?.[4] ?? 0.68 + 0.58 * texture[5] ** 2,
+      suspended: !!guideFor(id) || (id > 48 && id % 7 === 0),
       indigo: draft[index % draft.length] === "B",
       dye:
         draft[index % draft.length] === "B"
@@ -108,6 +107,39 @@ const spans: Record<number, [number, number, number, number, number]> = {
   161: [0.88, 1.086, 0.97, 0.39, 1.18],
 };
 
+// Keep the prominent sweeps in the 48-end foundation. Higher counts weave
+// extra ends through these same bundles without moving existing roots.
+const routes: Record<number, number> = {
+  2: 2,
+  3: 10,
+  5: 6,
+  6: 15,
+  8: 30,
+  11: 22,
+  12: 26,
+  14: 38,
+  15: 42,
+  16: 46,
+  20: 54,
+  21: 62,
+  22: 66,
+  24: 70,
+  26: 82,
+  28: 90,
+  31: 106,
+  34: 113,
+  36: 117,
+  37: 122,
+  39: 129,
+  41: 141,
+  44: 153,
+  46: 161,
+  56: 101,
+};
+function guideFor(id: number) {
+  return spans[routes[id]];
+}
+
 // Only rewrite loose targets. arrange() applies them at the current progress.
 export function compose(
   world: World,
@@ -116,7 +148,10 @@ export function compose(
   c: Settings,
 ) {
   for (const rope of world) {
-    const { points: p, warpX, suspended } = rope;
+    const { points: p, id, suspended } = rope;
+    // Alternating sub-bundles keep additions balanced on both sides.
+    const group = (id - 1) % 12;
+    const warpX = width * (id <= 48 ? (id - 0.5) / 48 : (group + 0.5) / 12);
     const left = warpX < width / 2;
     const edge = left ? 0 : width,
       sign = left ? 1 : -1;
@@ -124,7 +159,7 @@ export function compose(
     const outer = (Math.min(warpX, width - warpX) / width) * 2;
     const corridor = (100 - c.space) / 200;
     const inward = outer ** 2.45;
-    const cluster = left ? 0.083 : 0.067;
+    const cluster = left ? 0.089 : 0.073;
     const spread = 1.69 - c.density / 100;
     const root =
       cluster +
@@ -132,18 +167,18 @@ export function compose(
       inward * corridor * 0.54 * spread;
     const start = Math.max(0.007, root);
     const length = (c.length / 100) * (1 + (p[2].grain * c.variation) / 100);
-    const long = rope.id === 1 || rope.id === world.length;
+    const long = id === 1 || id === 48 || id === 9 || id === 45;
     const upper = c.upper / 100;
     const side = c.side / 100;
-    const guide = suspended ? spans[rope.id] : undefined;
-    const longSide = !suspended && outer < 0.72 && r(5) > 0.73;
+    const guide = guideFor(id);
+    const longSide = !suspended && outer < 0.72 && r(5) > 0.63;
     const reach = long
       ? side
       : longSide
         ? side * (0.85 + 0.4 * r(4))
         : suspended
           ? upper * (0.34 + 0.79 * r(3)) * (1 - 0.32 * inward)
-          : upper * (0.18 + 0.86 * r(3)) +
+          : upper * (0.47 + 0.65 * r(3)) +
             (side - upper) * r(4) ** 1.8 * (1 - inward) ** 2;
     const sag = guide
       ? ((height * guide[3] * c.length) / 100) *
@@ -157,7 +192,7 @@ export function compose(
     );
     const span =
       width *
-      (0.035 + 0.152 * r(6) ** 2) *
+      (0.065 + 0.149 * r(6) ** 2) *
       (start > 0.19 && r(6) < 0.45 ? -1 : 1);
     const bend = c.curvature * Math.min(sag * 0.09, width * 0.044) * p[7].grain;
     let rough = 0;

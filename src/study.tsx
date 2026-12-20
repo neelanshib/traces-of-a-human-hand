@@ -16,8 +16,8 @@ const sliders: Record<keyof Settings, [string, number, number, number]> = {
   side: ["Side cluster depth", 45, 120, 1],
   space: ["Central space (%)", 20, 80, 1],
   brightness: ["Indigo brightness", 0, 100, 1],
-  density: ["Thread density", 0, 100, 1],
-  count: ["Thread count", 1, 360, 1],
+  density: ["Composition density", 0, 100, 1],
+  count: ["Yarn count", 1, 360, 1],
   variation: ["Length variation (%)", 0, 45, 1],
   segments: ["Segments", 10, 80, 1],
   curvature: ["Resting curvature", 0, 2, 0.05],
@@ -50,8 +50,8 @@ const options: Record<keyof Parameters, [string, number, number, number]> = {
   convergence: ["Depth convergence", 0.5, 3, 0.05],
   normalise: ["Thickness normalisation", 1, 3, 0.05],
   timing: ["Timing midpoint", 0.15, 0.85, 0.05],
-  final: ["Final diameter ratio", 0.4, 1.6, 0.05],
-  spacing: ["Warp spacing ratio", 0.6, 1.4, 0.01],
+  final: ["Final thickness ×", 0.4, 1.6, 0.05],
+  spacing: ["Warp spacing ×", 0.6, 1.4, 0.01],
   tension: ["Warp tension", 0.5, 1.4, 0.05],
   direction: ["Light direction", -180, 180, 1],
   power: ["Light intensity", 0, 5, 0.05],
@@ -59,9 +59,11 @@ const options: Record<keyof Parameters, [string, number, number, number]> = {
   shadow: ["Ply shadows", 0, 1, 0.05],
 };
 const query = new URLSearchParams(location.search);
-const count = query.get("count") === "168" ? 168 : 12;
+const counts = [48, 60, 72, 84, 96];
+const requested = Number(query.get("count"));
+const count = counts.includes(requested) ? requested : 72;
 const start = { ...defaults, count };
-const baselines = { ...initial, diameter: count === 12 ? 9 : 3.6 };
+const baselines = { ...initial, diameter: 9 };
 function Lab() {
   const ref = useRef<HTMLCanvasElement>(null),
     overlay = useRef<HTMLCanvasElement>(null),
@@ -188,19 +190,6 @@ function Lab() {
           w.forEach((r, i) => {
             const x = (i + 0.5) / w.length;
             r.warpX = innerWidth * (0.5 + (x - 0.5) * s.spacing);
-            if (c.count === 12) {
-              // Spread the swatches for comparison. Preserve support types and rest sag.
-              const origin = r.points[0].looseX;
-              for (const [j, p] of r.points.entries()) {
-                const u = j / c.segments;
-                p.looseX =
-                  innerWidth * (0.5 + ((x - 0.5) * c.density) / 72) +
-                  (p.looseX - origin) * 0.52;
-                if (!r.suspended)
-                  p.looseY +=
-                    (innerHeight * u * (0.41 + r.tone * 0.13) * c.side) / 97;
-              }
-            }
           });
         }
       }
@@ -330,16 +319,24 @@ function Lab() {
             ),
           )}
         </select>
-        <button
-          onClick={() => {
-            const small = c.count !== 12;
-            set({ ...c, count: small ? 12 : 168 });
-            adjust({ ...s, diameter: small ? 9 : 3.6 });
-            highlight(0);
+        <select
+          aria-label="Yarn count preset"
+          value={c.count}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            set({ ...c, count: n });
+            if (track > n) highlight(0);
           }}
         >
-          {c.count} yarns ⇄
-        </button>
+          {!counts.includes(c.count) && (
+            <option value={c.count}>{c.count} yarns</option>
+          )}
+          {counts.map((n) => (
+            <option value={n} key={n}>
+              {n} yarns
+            </option>
+          ))}
+        </select>
         <button
           aria-label="Zoom out"
           onClick={() =>
@@ -363,6 +360,9 @@ function Lab() {
           +
         </button>
         <span ref={readout} />
+        <span title="Centre-to-centre spacing at full warp">
+          {((innerWidth * s.spacing * s.zoom) / c.count).toFixed(1)} px pitch
+        </span>
         <button onClick={() => measure(run + 1)}>Benchmark</button>
         <span ref={meter} />
       </aside>
