@@ -1,7 +1,8 @@
+import {warpSequence as draft} from './draft.ts'
 import type { Settings } from "./config.ts";
 
 // Warp draft in column order. Each repeat contains 6 ivory and 4 indigo ends.
-const draft = "IIBBIIIBIB";
+
 export function create(width: number, height: number, c: Settings) {
   const world = Array.from({ length: c.count }, (_, index) => {
     const id = index + 1;

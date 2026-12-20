@@ -1,3 +1,5 @@
+import { draft, loom, patterns, type Draft } from "./draft";
+import { beat } from "./weave";
 import { contact, nearest, handling, flexibility, isTap } from "./tactile";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -165,17 +167,19 @@ function Lab() {
     slide(v);
     window.scrollTo(
       0,
-      ((document.documentElement.scrollHeight - innerHeight) * v) / 100,
+      ((document.documentElement.scrollHeight - innerHeight) * v) / 600,
     );
   };
   useEffect(() => {
+    let size = innerWidth + ":" + innerHeight;
     function scroll() {
+      if (size !== innerWidth + ":" + innerHeight) return;
       slide(
         Math.max(
           0,
           Math.min(
-            100,
-            (100 * scrollY) /
+            600,
+            (600 * scrollY) /
               Math.max(1, document.documentElement.scrollHeight - innerHeight),
           ),
         ),
@@ -213,7 +217,10 @@ function Lab() {
     const canvas = ref.current!;
     canvas.addEventListener("pointerup", tap);
     scroll();
-    const retain = () => go(state.current.progress);
+    const retain = () => {
+      size = innerWidth + ":" + innerHeight;
+      go(state.current.position);
+    };
     window.addEventListener("resize", retain);
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("keydown", keys);
@@ -235,7 +242,7 @@ function Lab() {
   const [mode, choose] = useState(
     query.get("mode") === "A" ? 0 : query.get("mode") === "B" ? 1 : 2,
   );
-  const [progress, slide] = useState(0),
+  const [position, slide] = useState(0),
     [track, highlight] = useState(0),
     [version, reset] = useState(0);
   const [paused, pause] = useState(false),
@@ -259,7 +266,26 @@ function Lab() {
   const pointer = useRef<HTMLDivElement>(null);
   const [feel, setFeel] = useState(handling),
     [enabled, enable] = useState(true);
+  const aligned = Math.abs(position - 100) < 0.1 ? 100 : position;
+  const progress = Math.min(100, aligned),
+    weaving = Math.max(0, (aligned - 100) / 5);
+  const [settings, configure] = useState(loom),
+    [preset, selectDraft] = useState<keyof typeof patterns>(
+      "Plain · indigo bands",
+    ),
+    [right, reverse] = useState(false),
+    [debug, inspect] = useState(false),
+    [camera, look] = useState("Front");
+  const mobileMeter = useRef<HTMLSpanElement>(null);
+  const report = useRef<HTMLDivElement>(null);
   const state = useRef({
+    position,
+    weaving,
+    settings,
+    preset,
+    right,
+    debug,
+    camera,
     feel,
     enabled,
     cam,
@@ -281,6 +307,13 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      position,
+      weaving,
+      settings,
+      preset,
+      right,
+      debug,
+      camera,
       feel,
       enabled,
       cam,
@@ -308,6 +341,8 @@ function Lab() {
     let w: ReturnType<typeof create>,
       layers: ReturnType<typeof identify>,
       view: ReturnType<typeof tubes>;
+    let textile: Draft | undefined,
+      signature = "";
     let touchLayer: ReturnType<typeof contact>;
     const icon = pointer.current!;
     let down: Position | undefined, owner: number | undefined;
@@ -317,12 +352,15 @@ function Lab() {
       layout = "",
       prev = -1,
       bench = state.current.run,
+      testingCloth = false,
+      restore = false,
       iteration = -1,
       started = 0;
     const phases: number[] = [];
     const advance = clock(),
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
     function resize() {
+      signature = "";
       view?.dispose();
       hud.width = innerWidth;
       hud.height = innerHeight;
@@ -336,6 +374,7 @@ function Lab() {
       iteration = -1;
       document.body.classList.remove("measuring");
       meter.current!.textContent = "";
+      mobileMeter.current!.textContent = "";
       state.current.dirty = true;
     }
 
@@ -354,6 +393,7 @@ function Lab() {
       if (
         !e.isPrimary ||
         !a.enabled ||
+        a.progress >= 98.5 ||
         a.paused ||
         reduced.matches ||
         iteration >= 0
@@ -423,19 +463,22 @@ function Lab() {
       const a = state.current,
         { c, s } = a;
       let t = a.simple ? Number(a.progress >= 50) : a.progress / 100;
-      if (!a.enabled || a.simple || a.paused || a.run !== bench) {
+      if (t >= 0.985 && touchLayer.held) touchLayer.release(a.feel, true);
+      if (t >= 1 || !a.enabled || a.simple || a.paused || a.run !== bench) {
         cancel();
         touchLayer.clear();
       }
       if (a.run !== bench) {
         bench = a.run;
         document.body.classList.add("measuring");
+        testingCloth = a.position >= 99.94;
         iteration = 0;
         started = performance.now();
         meter.current!.textContent = "Measuring…";
       }
       if (iteration >= 0) {
-        t = iteration / 60;
+        t = testingCloth ? 1 : iteration / 60;
+        a.dirty = true;
         iteration++;
       }
       const zoom = zoomAt(a.cam, t);
@@ -460,6 +503,11 @@ function Lab() {
         }
       }
       if (prev !== t) {
+        if (t === 1)
+          for (const r of w) {
+            r.awake = false;
+            for (const p of r.points) p.u = p.old = p.v = 0;
+          }
         arrange(w, t, a.movement, innerWidth, phases);
         for (const r of w) r.tension = Math.min(1.4, r.tension * s.tension);
         prev = t;
@@ -479,7 +527,92 @@ function Lab() {
         };
         projectLayers(layers, lens, t, phases);
         touchLayer.render(a.feel, t);
-        view.draw(lens, a.mode, a.clean ? 0 : a.track, !a.clean && a.depth);
+        const q =
+          testingCloth && iteration >= 0
+            ? (iteration - 1) / 60
+            : a.simple
+              ? a.weaving >= 85
+                ? 1
+                : a.weaving >= 25
+                  ? 0.5
+                  : 0
+              : a.weaving / 100;
+        if (t === 1 && (iteration < 0 || testingCloth)) {
+          const key = [
+            a.preset,
+            a.right,
+            innerHeight,
+            innerWidth,
+            a.cam.finalPx,
+            zoom,
+            a.settings.spacing,
+            a.settings.rows,
+            a.settings.diameter,
+            layout,
+          ].join();
+          if (key !== signature) {
+            signature = key;
+            const colors = w
+              .slice()
+              .sort((x, y) => x.warpX - y.warpX)
+              .map((r) => r.dye);
+            textile = draft(
+              innerWidth / zoom,
+              innerHeight / zoom,
+              colors,
+              a.cam.finalPx / zoom,
+              a.settings,
+              a.preset,
+              a.right,
+            );
+          }
+        }
+        const stage =
+          t === 1 &&
+          (q > 0 || (!a.clean && a.camera !== "Front")) &&
+          (iteration < 0 || testingCloth) &&
+          textile
+            ? {
+                draft: textile,
+                settings: a.settings,
+                progress: q,
+                debug: a.debug && !a.clean,
+                camera: a.clean ? "Front" : a.camera,
+              }
+            : undefined;
+        view.draw(
+          lens,
+          a.mode,
+          a.clean ? 0 : a.track,
+          !a.clean && a.depth,
+          stage,
+        );
+        if (report.current) {
+          const b = stage && beat(q, stage.draft, a.settings);
+          report.current.textContent =
+            b && stage
+              ? "Row " +
+                (b.index + 1) +
+                " / " +
+                stage.draft.rows.length +
+                " · " +
+                (stage.draft.rows[b.index].fromRight ? "←" : "→") +
+                " · " +
+                (q === 1
+                  ? "Complete"
+                  : b.open < 1
+                    ? "Open"
+                    : b.travel < 1
+                      ? "Insert"
+                      : b.close < 1
+                        ? "Close"
+                        : "Pack") +
+                " · " +
+                Array.from({ length: 10 }, (_, i) =>
+                  stage.draft.sign(b.index, i) > 0 ? "↑" : "↓",
+                ).join(" ")
+              : "";
+        }
         if (iteration === 61) {
           view.flush();
           const msg =
@@ -489,9 +622,11 @@ function Lab() {
             "×" +
             innerHeight;
           meter.current!.textContent = msg;
+          mobileMeter.current!.textContent = msg;
           document.title = "Traces of a Human Hand";
           document.body.classList.remove("measuring");
           iteration = -1;
+          restore = true;
         }
         ctx.clearRect(0, 0, hud.width, hud.height);
         ctx.save();
@@ -569,7 +704,8 @@ function Lab() {
             "–" +
             Math.max(...widths).toFixed(2) +
             " px";
-        a.dirty = false;
+        a.dirty = restore;
+        restore = false;
       }
       frame = requestAnimationFrame(loop);
     }
@@ -721,7 +857,7 @@ function Lab() {
           onClick={(e) => {
             e.preventDefault();
             window.scrollTo({
-              top: document.documentElement.scrollHeight,
+              top: (document.documentElement.scrollHeight - innerHeight) / 6,
               behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? "instant"
                 : "smooth",
@@ -740,6 +876,22 @@ function Lab() {
         </a>
       )}
       <div id="warp" />
+      {weaving > 0 &&
+        weaving < 20 &&
+        textOn &&
+        (clean || camera === "Front") && (
+          <h2
+            className="gesture"
+            style={{
+              opacity: simple
+                ? 1
+                : Math.min(1, weaving / 3, (20 - weaving) / 5),
+            }}
+          >
+            A thousand gestures give it form.
+          </h2>
+        )}
+      <div ref={report} hidden={clean || !debug} className="sequence" />
       <div className="tools" hidden={clean}>
         <aside>
           <select
@@ -791,7 +943,9 @@ function Lab() {
           <span title="Centre-to-centre spacing at full warp">
             {sizing.pitch.toFixed(2)} px pitch
           </span>
-          <button onClick={() => measure(run + 1)}>Benchmark</button>
+          <button onClick={() => measure(run + 1)}>
+            {progress === 100 ? "Benchmark weave" : "Benchmark"}
+          </button>
           <span ref={meter} />
         </aside>
         <label className="progress">
@@ -805,6 +959,19 @@ function Lab() {
             onChange={(e) => go(+e.target.value)}
           />
           <output>{Math.round(progress)}%</output>
+        </label>
+        <label className="progress picks">
+          Weave
+          <input
+            aria-label="Weaving progress"
+            type="range"
+            min="0"
+            max="100"
+            step=".01"
+            value={weaving}
+            onChange={(e) => go(100 + 5 * Number(e.target.value))}
+          />
+          <output>{Math.round(weaving)}%</output>
         </label>
         <details>
           <summary>Controls</summary>
@@ -826,6 +993,11 @@ function Lab() {
                   lighting(52);
                   setType(typeDefaults);
                   setMotion(motion);
+                  configure(loom);
+                  selectDraft("Plain · indigo bands");
+                  look("Front");
+                  reverse(false);
+                  inspect(false);
                   setFeel(handling);
                   enable(true);
                   setPaper(paperDefaults);
@@ -851,6 +1023,80 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Weaving</h3>
+            <p>
+              Set Weave above 0% to inspect crossings. ↑ weft above · ↓ warp
+              above
+            </p>
+            <button className="phone-test" onClick={() => measure(run + 1)}>
+              Benchmark
+            </button>
+            <span className="phone-test" ref={mobileMeter} />
+            <label>
+              Camera
+              <select value={camera} onChange={(e) => look(e.target.value)}>
+                {["Front", "Oblique", "Top", "Macro"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Draft
+              <select
+                value={preset}
+                onChange={(e) =>
+                  selectDraft(e.target.value as keyof typeof patterns)
+                }
+              >
+                {Object.keys(patterns).map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Start from right
+              <input
+                type="checkbox"
+                checked={right}
+                onChange={(e) => reverse(e.target.checked)}
+              />
+            </label>
+            <label>
+              Show row and crossings
+              <input
+                type="checkbox"
+                checked={debug}
+                onChange={(e) => inspect(e.target.checked)}
+              />
+            </label>
+            {fields(
+              { gap: ["Warp gap (%)", 10, 30, 1] },
+              { gap: cam.gap },
+              (v) => setCam({ ...cam, ...v, override: 0 }),
+            )}
+            {fields(
+              {
+                rows: ["Weft rows (0 auto)", 0, 600, 1],
+                diameter: ["Weft diameter ×", 0.7, 1.3, 0.01],
+                spacing: ["Weft pitch ×", 1.05, 1.6, 0.01],
+                shed: ["Shed amplitude", 0, 0.6, 0.01],
+                depth: ["Crossing depth", 1, 1.3, 0.01],
+                speed: ["Insertion speed", 0.3, 3, 0.05],
+                pack: ["Packing distance", 0, 0.5, 0.01],
+                opening: ["Opening weight", 1, 40, 1],
+                insertion: ["Insertion weight", 10, 90, 1],
+                closing: ["Closing weight", 1, 40, 1],
+                packing: ["Packing weight", 1, 40, 1],
+                acceleration: ["Acceleration", 0, 1, 0.01],
+                detail: ["Material detail", 0, 2, 1],
+              },
+              settings,
+              (v) =>
+                configure({
+                  ...v,
+                  rows: v.spacing === settings.spacing ? v.rows : 0,
+                }),
+            )}
             <h3>Touch and pull</h3>
             <label>
               Enable interaction

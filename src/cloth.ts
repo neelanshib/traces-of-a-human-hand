@@ -1,0 +1,99 @@
+import * as T from "three";
+import type { World } from "./geometry";
+import type { Layers, Parameters } from "./spatial";
+import type { Draft, Options } from "./draft";
+import { beat, crossing } from "./weave.ts";
+export type Stage = {
+  draft: Draft;
+  settings: Options;
+  progress: number;
+  debug: boolean;
+  camera: string;
+};
+// Only crossing knots are uploaded. Subdivision, ply twist and shading live in
+// the same GPU material as the opening scene. The last two texels hold yarn data.
+export function cloth(world: World, layers: Layers) {
+  let tex: T.DataTexture | undefined,
+    order: number[] = [],
+    last: Draft | undefined;
+  const dye = new T.Color();
+  function update(stage: Stage, s: Parameters, width: number) {
+    const { draft: d, settings: o } = stage,
+      b = beat(stage.progress, d, o);
+    const n = Math.max(d.columns, d.rows.length) + 2,
+      stride = n + 3;
+    if (last !== d) {
+      last = d;
+      order = world
+        .map((_, i) => i)
+        .sort((a, b) => world[a].warpX - world[b].warpX);
+      tex?.dispose();
+      tex = new T.DataTexture(
+        new Float32Array(stride * (world.length + d.rows.length) * 4),
+        stride,
+        world.length + d.rows.length,
+        T.RGBAFormat,
+        T.FloatType,
+      );
+    }
+    const data = tex!.image.data as unknown as Float32Array;
+    const left = width / 2 - d.width / 2;
+    const count = d.columns + b.index + Number(b.travel > 0);
+    function write(row: number, col: number, z: number) {
+      data[4 * (row * stride + col) + 2] = z;
+    }
+    for (let j = 0; j < count; j++) {
+      const horizontal = j >= d.columns,
+        k = j - d.columns;
+      const id = order[j],
+        r = horizontal ? d.rows[k] : null;
+      const y = r ? r.y + (k === b.index ? b.shift : 0) : 0;
+      const layer = layers[id];
+      const size = r ? r.diameter : layer.projected;
+      const seed = r ? r.seed : layer.seed;
+      const indigo = r ? r.indigo : world[id].indigo;
+      dye.set(r ? (indigo ? "#446483" : "#DCD0B8") : layer.colour);
+      if (indigo) dye.multiplyScalar(1 + s.blue * 0.035);
+      if (stage.debug && stage.progress < 1 && k === b.index)
+        dye.set("#f78346");
+      const tip = r && k === b.index ? b.travel : 1;
+      let q = j * stride * 4;
+      for (let i = 0; i <= n; i++) {
+        const x = (i - 0.5) * d.step;
+        const h =
+          (i - 0.5) * d.pitch + (i === b.index + 1 ? b.shift * b.open : 0);
+        data[q++] = r ? left + x : world[id].warpX;
+        data[q++] = r ? -y : -h;
+        data[q++] = 0;
+        data[q++] = r ? (r.fromRight ? d.width - x : x) : h + 10;
+      }
+      data[q++] = size;
+      data[q++] = seed;
+      data[q++] =
+        (Math.PI * 2 * (r ? 1 + 0.04 * Math.sin(seed) : layer.twist)) /
+        Math.max(8, (r ? size : layer.physical) * 4.2);
+      data[q++] = r ? (r.fromRight ? -1 : 1) * tip : 0;
+      data[q++] = dye.r;
+      data[q++] = dye.g;
+      data[q++] = dye.b;
+      data[q++] = r ? d.columns : d.rows.length;
+    }
+    for (let col = 0; col < d.columns; col++) {
+      const size = layers[order[col]].projected;
+      for (let row = 0; row <= b.index; row++) {
+        const z = crossing(d, b, o, row, col, size);
+        write(col, row + 1, z.warp);
+        if (row === 0) write(col, 0, z.warp);
+        if (row === d.rows.length - 1) write(col, row + 2, z.warp);
+        if (row + d.columns < count) {
+          write(d.columns + row, col + 1, z.weft);
+          if (!col) write(d.columns + row, 0, z.weft);
+          if (col === d.columns - 1) write(d.columns + row, col + 2, z.weft);
+        }
+      }
+    }
+    tex!.needsUpdate = true;
+    return { texture: tex!, n, count, focus: d.rows[b.index].y };
+  }
+  return { update, dispose: () => tex?.dispose() };
+}

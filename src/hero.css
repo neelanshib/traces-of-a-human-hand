@@ -218,3 +218,64 @@ html {
     display: none;
   }
 }
+
+body {
+  height: 880dvh;
+}
+.picks {
+  bottom: 62px;
+}
+.sequence {
+  position: fixed;
+  left: 12px;
+  top: 92px;
+  color: #fff3df;
+  background: #191613ed;
+  padding: 0.65em 1em;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.sequence:empty {
+  display: none;
+}
+.gesture {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  margin: 0;
+  text-align: center;
+  padding: 0 14vw;
+  font:
+    500 clamp(40px, 6.3vw, 132px)/1 Melodrama,
+    serif;
+  letter-spacing: -0.018em;
+  color: #efe4d2;
+  text-wrap: balance;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 67% 43%,
+    #17130ff5 10%,
+    #17130fd9 46%,
+    transparent
+  );
+}
+@media (max-width: 760px) {
+  .tools details[open] {
+    bottom: 112px;
+    max-height: calc(100dvh - 180px);
+  }
+  .sequence {
+    top: 60px;
+  }
+}
+
+.phone-test {
+  display: none;
+}
+@media (max-width: 760px) {
+  .phone-test {
+    display: inline-block;
+    margin: 4px;
+  }
+}

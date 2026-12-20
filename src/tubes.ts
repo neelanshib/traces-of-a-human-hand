@@ -1,3 +1,4 @@
+import { cloth, type Stage } from "./cloth";
 import * as T from "three";
 import type { World } from "./geometry";
 import type { Layers, Parameters } from "./spatial";
@@ -6,7 +7,7 @@ import type { Layers, Parameters } from "./spatial";
 // gl_InstanceID selects a row and a helical ply. Only the texture is streamed.
 const vertex = `
 uniform highp sampler2D paths;
-uniform float twist,detail;
+uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 varying vec3 dye;
 varying vec4 fibre;
@@ -15,15 +16,27 @@ vec4 dataAt(int row,int i){return texelFetch(paths,ivec2(n+i,row),0);}
 `;
 const bend = `
  int row=gl_InstanceID/plies;
+ vec4 spec=dataAt(row,1);
  float index=position.y*float(n);
+ if(woven){
+ float lengthInKnots=dataAt(row,2).w;
+ index=min(index,lengthInKnots+1.);
+ if(spec.w!=0.){
+ float cut=abs(spec.w)*(lengthInKnots+1.);
+ index=spec.w>0.?min(index,cut):max(index,lengthInKnots+1.-cut);
+ }
+ }
  int i=min(n-1,int(index));
  float t=index-float(i);
  vec4 a=path(row,i),b=path(row,i+1);
  vec4 center=mix(a,b,t);
  vec2 dir=mix(b.xy-path(row,i-1).xy,path(row,i+2).xy-a.xy,t);
+ if(woven){
+ center.z=mix(a.z,b.z,smoothstep(.17,.83,t));
+ dir=spec.w==0.?vec2(0.,-1.):vec2(1.,0.);
+ }
  vec3 axis=normalize(vec3(-dir.y,dir.x,0.)+vec3(.00001,0,0));
  vec3 eye=vec3(0,0,1);
- vec4 spec=dataAt(row,1);
  dye=dataAt(row,2).rgb;
  float phase=spec.y+center.w*spec.z*twist+6.2831853*float(gl_InstanceID%plies)/float(plies);
  float angle=position.x;
@@ -34,6 +47,18 @@ const bend = `
  float rough=1.+.009*detail*sin(center.w*.69+spec.y);
  vec3 yarnPosition=center.xyz+R*(arm*split+radial*(1.-split)*rough);
  vec3 objectNormal=radial;
+ if(woven){
+ // Compress the cross section through the cloth thickness at contact.
+ float pressure=smoothstep(0.,R*.75,max(abs(a.z),abs(b.z)));
+ // Compact denser picks more, leaving the apparent width unchanged.
+ float pitch=length(b.xy-a.xy);
+ float compact=clamp(.32+1.6*(1.12-pitch/spec.x),.32,.55);
+ yarnPosition.z=mix(yarnPosition.z,center.z,compact*pressure);
+ float slope=(b.z-a.z)/max(.001,length(b.xy-a.xy));
+ float u=clamp((t-.17)/.66,0.,1.);
+ objectNormal=normalize(radial-vec3(dir,0.)*radial.z*slope*6.*u*(1.-u)/.66);
+ dye*=1.-.3*smoothstep(0.,R,-center.z);
+ }
  fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
 `;
 const shade = `
@@ -52,13 +77,13 @@ const surface = `
  float fleck=hashY(floor(vec2(fibre.x*1.7,fibre.y*25.)))-.5;
  diffuseColor.rgb=dye*(1.-shadowAmount*.65*cavity)*(1.+detail*(.06*fleck+fuzziness*(.13*hair+.21*fleck)));
 `;
-function grid(steps: number, sides: number) {
+function grid(steps: number, sides: number, full = false) {
   const g = new T.InstancedBufferGeometry();
   const vertices = [],
     indices = [];
   for (let i = 0; i <= steps; i++)
     for (let j = 0; j <= sides; j++) {
-      vertices.push((j / sides) * Math.PI, i / steps, 0);
+      vertices.push((j / sides) * Math.PI * (full ? 2 : 1), i / steps, 0);
       if (i < steps && j < sides) {
         const k = i * (sides + 1) + j,
           m = k + sides + 1;
@@ -96,7 +121,11 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     T.RGBAFormat,
     T.FloatType,
   );
+  const fabric = cloth(world, layers);
+  let sheet: ReturnType<typeof grid> | undefined,
+    stamp = "";
   const uniforms = {
+    woven: { value: false },
     paths: { value: paths },
     twist: { value: 1 },
     detail: { value: 1 },
@@ -156,6 +185,8 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
     dispose() {
+      fabric.dispose();
+      sheet?.dispose();
       geometry.dispose();
       distant.dispose();
       material.dispose();
@@ -164,7 +195,13 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       strand.dispose();
       renderer.dispose();
     },
-    draw(s: Parameters, mode: number, track: number, depth: boolean) {
+    draw(
+      s: Parameters,
+      mode: number,
+      track: number,
+      depth: boolean,
+      stage?: Stage,
+    ) {
       camera.zoom = s.zoom;
       // OrthographicCamera zooms about the frustum centre. Keep that X,
       // translating only Y to keep the top supports above the frame.
@@ -184,6 +221,68 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       uniforms.shadowAmount.value = s.shadow;
       uniforms.fuzziness.value = mode === 2 ? s.density / 55 : 0;
       material.roughness = s.roughness;
+      uniforms.woven.value = !!stage;
+      if (stage) {
+        const {
+          texture,
+          n: knots,
+          count,
+          focus,
+        } = fabric.update(stage, s, width);
+        const diag = stage.camera !== "Front";
+        const level = stage.settings.detail;
+        const quality = diag ? 8 : level === 2 ? 8 : 4;
+        const code = [knots, quality, level, diag].join();
+        if (code !== stamp) {
+          sheet?.dispose();
+          sheet = grid(
+            knots * quality,
+            diag ? 12 : level === 2 ? 5 : level === 0 ? 2 : 3,
+            diag,
+          );
+          stamp = code;
+        }
+        mesh.geometry = sheet!;
+        sheet!.instanceCount = count * plies;
+        uniforms.paths.value = texture;
+        uniforms.n.value = knots;
+        lines.visible = false;
+        let selected = camera;
+        if (diag) {
+          const factor =
+            stage.camera === "Macro" ? 12 : stage.camera === "Top" ? 5 : 2;
+          const w = width / (s.zoom * factor),
+            h = height / (s.zoom * factor);
+          selected = new T.OrthographicCamera(
+            -w / 2,
+            w / 2,
+            h / 2,
+            -h / 2,
+            0.1,
+            20000,
+          );
+          const at = new T.Vector3(width / 2, -focus, 0);
+          const angle =
+            stage.camera === "Top"
+              ? 1.48
+              : stage.camera === "Macro"
+                ? 0.37
+                : 0.88;
+          selected.position
+            .copy(at)
+            .add(
+              new T.Vector3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(
+                8000,
+              ),
+            );
+          selected.lookAt(at);
+        }
+        renderer.render(scene, selected);
+        return;
+      }
+      lines.visible = true;
+      uniforms.paths.value = paths;
+      uniforms.n.value = n;
       let v = 0;
       for (let j = 0; j < world.length; j++) {
         const r = world[j],

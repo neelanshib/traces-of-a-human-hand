@@ -165,6 +165,7 @@ export function contact(world: World, layers: Layers) {
   }
   function render(s: Settings, t: number) {
     for (let i = 0; i < world.length; i++) {
+      displayed[i].warpX = world[i].warpX;
       const src = world[i].points,
         dst = displayed[i].points;
       for (let j = 0; j < src.length; j++) {
