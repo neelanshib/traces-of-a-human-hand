@@ -1,0 +1,61 @@
+// Run from the main checkout with node history.mjs.
+import { createServer } from 'node:http'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+const versions = [
+ ['v1a','First solver','52 strands · 1.5 px · immediate sleep'],
+ ['v1b','Impulse limits','Lower threshold · slow input can be lost'],
+ ['v1','Vertical yarn','50 ms quiet period · three presets'],
+ ['v2a','First curtain','168 strands · slack loops · warp slider'],
+ ['v2b','Density test','Adjusted soft preset · reconstructed draft'],
+ ['v2','Ivory curtain','0.9 px · free ends · before refinement'],
+ ['v3','Indigo & ivory','1.4 px · supported spans · refined fibres'],
+]
+const pages=new Map()
+for(const [id] of versions){
+ const root=join('.lab-versions',id,'dist')
+ const html=readFileSync(join(root,'index.html'),'utf8')
+ pages.set('/'+id+'/', ['text/html',html.replaceAll('"/assets/', '"/'+id+'/assets/')])
+ for(const asset of readdirSync(join(root,'assets'))){
+   if(!/\.(css|js)$/.test(asset)) continue
+   pages.set('/'+id+'/assets/'+asset,[asset.endsWith('.js')?'text/javascript':'text/css',readFileSync(join(root,'assets',asset))])
+ }
+}
+const options=versions.map(([id,name])=>`<option value="${id}">${id} · ${name}</option>`).join('')
+pages.set('/', ['text/html',`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thread Physics Lab · History</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#252425;color:#eee5d5;color-scheme:dark;font:14px system-ui}
+main{display:grid;grid-template-columns:1fr 1fr;gap:1px;height:100dvh}
+section{display:flex;flex-direction:column;min-width:0;background:#151515}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px 5px}
+select,a{font:inherit;padding:7px;border-radius:5px;border:1px solid #494744;background:#252423;color:inherit;text-decoration:none}
+select{flex:1;min-width:0}small{padding:3px 15px 13px;color:#c4bdb1}iframe{flex:1;width:100%;border:none}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}section{min-height:0}}
+</style><main></main>
+<script>
+const versions=${JSON.stringify(versions)}
+for(const [i,initial] of ['v2','v3'].entries()){
+ const panel=document.createElement('section')
+ panel.innerHTML='<header><select aria-label="Version '+(i+1)+'">${options}</select><a target="_blank" rel="noopener">Open ↗</a></header><small></small><iframe></iframe>'
+ document.querySelector('main').append(panel)
+ const select=panel.querySelector('select')
+ select.value=initial
+ select.onchange=()=>{
+  const [id,name,note]=versions.find(([key])=>key===select.value)
+  panel.querySelector('small').textContent=note
+  const frame=panel.querySelector('iframe')
+  frame.title=name
+  frame.src=panel.querySelector('a').href='/'+id+'/'
+ }
+ select.onchange()
+}
+</script></html>`])
+createServer((req,res)=>{
+ const item=pages.get(req.url.split('?')[0])
+ if(!item){res.writeHead(404);res.end();return}
+ res.writeHead(200,{'Content-Type':item[0]+'; charset=utf-8','Cache-Control':'no-store'})
+ res.end(item[1])
+}).listen(5180,'127.0.0.1',()=>console.log('http://127.0.0.1:5180/'))
