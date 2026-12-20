@@ -58,7 +58,7 @@ function grid(steps: number, sides: number) {
     indices = [];
   for (let i = 0; i <= steps; i++)
     for (let j = 0; j <= sides; j++) {
-      vertices.push((j / sides) * Math.PI * 2, i / steps, 0);
+      vertices.push((j / sides) * Math.PI, i / steps, 0);
       if (i < steps && j < sides) {
         const k = i * (sides + 1) + j,
           m = k + sides + 1;
@@ -78,9 +78,9 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   });
   const width = innerWidth,
     height = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.25 : 1.5));
   renderer.setSize(width, height, false);
-  renderer.setClearColor(0x101010,0);
+  renderer.setClearColor(0x101010, 0);
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(0, width, 0, -height, 1, 5000);
   camera.position.z = 2200;
@@ -122,7 +122,9 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       shader.fragmentShader.replace("#include <color_fragment>", surface);
   };
 
-  const geometry = grid(384, 12);
+  // Orthographic view sees only the front half of each ply.
+  const geometry = grid(384, 6),
+    distant = grid(width < 700 ? 192 : 240, 4);
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;
   scene.add(mesh);
@@ -155,6 +157,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     },
     dispose() {
       geometry.dispose();
+      distant.dispose();
       material.dispose();
       paths.dispose();
       lint.dispose();
@@ -165,15 +168,16 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       camera.zoom = s.zoom;
       // OrthographicCamera zooms about the frustum centre. Keep that X,
       // translating only Y to keep the top supports above the frame.
-      camera.position.set(0,height*(1-1/s.zoom)*.5,2200);
+      camera.position.set(0, height * (1 - 1 / s.zoom) * 0.5, 2200);
       camera.updateProjectionMatrix();
       key.intensity = s.power;
       fill.intensity = s.ambient;
       const phi = (s.direction * Math.PI) / 180;
       key.position.set(-Math.cos(phi), Math.sin(phi), 0.81);
       const plies = mode === 0 ? 1 : s.plies;
-      let submitted=0
-      const margin=80,half=width/(2*s.zoom)+margin;
+      let submitted = 0;
+      const margin = 80,
+        half = width / (2 * s.zoom) + margin;
       uniforms.plies.value = plies;
       uniforms.twist.value = s.twist;
       uniforms.detail.value = s.detail;
@@ -185,7 +189,11 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         const r = world[j],
           p = r.points,
           l = layers[j];
-        if(r.points.every(a=>a.x<width/2-half)||r.points.every(a=>a.x>width/2+half))continue
+        if (
+          r.points.every((a) => a.x < width / 2 - half) ||
+          r.points.every((a) => a.x > width / 2 + half)
+        )
+          continue;
         const z = l.z * 900;
         color.set(l.colour);
         if (r.indigo) color.multiplyScalar(1 + s.blue * 0.035);
@@ -231,7 +239,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               colors.setXYZ(v++, color.r, color.g, color.b);
             };
             const size = d * s.fuzz * (0.46 + Math.abs(h));
-            const steps = 6;
+            const steps = end ? 6 : s.zoom * s.diameter < 6.5 ? 2 : 4;
             for (let k = 0; k < steps; k++) {
               for (let j = k; j <= k + 1; j++) {
                 const t = j / steps;
@@ -253,9 +261,17 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         array[offset++] = color.b;
         array[offset++] = 1;
       }
-      geometry.instanceCount=submitted*plies;paths.needsUpdate = true;
+      const active =
+        s.zoom * s.diameter < 7.2 || width < 700 ? distant : geometry;
+      mesh.geometry = active;
+      active.instanceCount = submitted * plies;
+      paths.needsUpdate = true;
       strand.opacity = 0.68 * s.detail * Math.min(1, (s.zoom * s.diameter) / 6);
       lint.setDrawRange(0, v);
+      for (const attribute of [coords, colors]) {
+        attribute.clearUpdateRanges();
+        if (v) attribute.addUpdateRange(0, v * 3);
+      }
       coords.needsUpdate = true;
       colors.needsUpdate = true;
       renderer.render(scene, camera);

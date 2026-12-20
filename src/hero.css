@@ -121,3 +121,57 @@ canvas {
 .measuring .cue {
   visibility: hidden;
 }
+
+@font-face {
+  font-family: Melodrama;
+  src: url("./Melodrama-Variable.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Satoshi;
+  src: url("./Satoshi-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+:root,
+.cue,
+.hero p {
+  font-family: Satoshi, sans-serif;
+}
+html {
+  overflow-x: clip;
+}
+.hero {
+  --heading: min(8.65vw, 13.5dvh);
+  --subtitle: clamp(16px, 1.48vw, 28px);
+  color: #efe4d2;
+}
+.hero h1 {
+  font-family: Melodrama, Georgia, serif;
+}
+.hero p {
+  color: #c9bdac;
+  letter-spacing: 0.012em;
+  text-wrap: balance;
+}
+.tools h3 {
+  border-top: 1px solid #ffffff24;
+  padding-top: 12px;
+  color: #efe4d2;
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .hero {
+    --heading: 10.4vw;
+    --subtitle: clamp(15px, 3.55vw, 20px);
+  }
+  .hero p {
+    max-width: 61vw;
+    margin-top: 2.6dvh;
+  }
+}
+@media (max-height: 480px) {
+  .hero {
+    --subtitle: 14px;
+  }
+}

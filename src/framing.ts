@@ -66,7 +66,7 @@ export function frameYarn(
   compose(w, width, height, c);
   const narrow = Math.max(0, Math.min(1, (850 - width) / 460));
   const asym = f.asymmetry / 100;
-  const open = f.width / 200 + narrow * 0.054;
+  const open = f.width / 200 + narrow * 0.012;
   const top = f.y / 100 - f.height / 200;
   const canopyMix = Math.max(0, Math.min(1, (c.upper - 37) / 11));
   for (const r of w) {
@@ -104,8 +104,10 @@ export function frameYarn(
     }
     // The widths below are bundle envelopes, never collision boundaries.
     const left =
-      (id <= 48 ? (id - 0.5) / 48 : (((id - 1) % 12) + 0.5) / 12) <
-      0.5 + 0.19 * asym;
+      w.length < 40
+        ? (id * 0.618034) % 1 < 0.52 + 0.12 * asym
+        : (id <= 48 ? (id - 0.5) / 48 : (((id - 1) % 12) + 0.5) / 12) <
+          0.5 + 0.19 * asym;
     const sign = left ? 1 : -1;
     const space = (left ? f.x : 100 - f.x) / 100 - open;
     const density = (left ? f.left : f.right) / 100;
@@ -119,7 +121,10 @@ export function frameYarn(
     const extra = asym * sign;
     const short = rand(4) < 0.38;
     const through = [1, 9, 18, 29, 45, 48, 52, 69].includes(id);
-    const factor = (c.length / 100) * (1 + (c.variation / 150) * p[2].grain);
+    const factor =
+      (1 - 0.18 * narrow) *
+      (c.length / 100) *
+      (1 + (c.variation / 150) * p[2].grain);
     const reach = through
       ? 1.09 + 0.16 * rand(6)
       : factor *

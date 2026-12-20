@@ -72,34 +72,84 @@ const options: Record<keyof Parameters, [string, number, number, number]> = {
   shadow: ["Ply shadows", 0, 1, 0.05],
 };
 const query = new URLSearchParams(location.search);
-import {heroDiameter,initialCamera,plan,layoutScene,zoomAt,visibleCount,type Camera} from "./camera"
+import { motion } from "./motion";
+import {
+  diameterAt,
+  initialCamera,
+  plan,
+  layoutScene,
+  zoomAt,
+  visibleCount,
+  type Camera,
+} from "./camera";
 const counts = [48, 60, 72, 84, 96];
 const requested = Number(query.get("count"));
-const count = counts.includes(requested) ? requested : 72;
+const count = counts.includes(requested)
+  ? requested
+  : initialCamera(innerWidth).hero;
 const start = { ...defaults, count };
-const baselines = { ...initial, diameter: heroDiameter };
-const gaps=[12,20,28]
-const cameraFields: Record<keyof Camera,[string,number,number,number]>={
- hero:["Hero yarn count",48,96,1],initialZoom:["Initial zoom",.75,1.4,.01],
- endZoom:["Final zoom",.25,.95,.001],midpoint:["Zoom midpoint",.18,.82,.01],
- finalPx:["Final diameter (px)",2,8,.05],gap:["Gap (% diameter)",5,45,1],override:["Total (0 = auto)",0,400,1]
-}
+const baselines = { ...initial, diameter: diameterAt(innerWidth) };
+const gaps = [12, 20, 28];
+const cameraFields: Record<keyof Camera, [string, number, number, number]> = {
+  hero: ["Hero yarn count", 16, 96, 1],
+  initialZoom: ["Initial zoom", 0.75, 1.4, 0.01],
+  endZoom: ["Final zoom", 0.25, 0.95, 0.001],
+  midpoint: ["Zoom midpoint", 0.18, 0.82, 0.01],
+  finalPx: ["Final diameter (px)", 2, 8, 0.05],
+  gap: ["Gap (% diameter)", 5, 45, 1],
+  override: ["Total (0 = auto)", 0, 400, 1],
+};
+const typeDefaults = {
+  weight: 500,
+  size: 100,
+  leading: 96,
+  tracking: -2,
+  subtitle: 100,
+};
+const paperDefaults = { scale: 100, edge: 32 };
 function Lab() {
- const [width,setWidth]=useState(innerWidth)
- const [cam,setCam]=useState({...initialCamera(innerWidth),hero:count})
- const sizing=plan(width,cam)
- const total=sizing.total
- const live=useRef<HTMLSpanElement>(null)
- useEffect(()=>{
-  function resizeScene(){
-   if(innerWidth===width)return
-   const next=initialCamera(innerWidth),last=initialCamera(width)
-   setCam(v=>({...v,finalPx:v.finalPx===last.finalPx?next.finalPx:v.finalPx,endZoom:v.endZoom===last.endZoom?next.endZoom:v.endZoom}))
-   setWidth(innerWidth)
-  }
-  window.addEventListener("resize",resizeScene)
-  return ()=>window.removeEventListener("resize",resizeScene)
- },[width])
+  const [type, setType] = useState(typeDefaults),
+    [paper, setPaper] = useState(paperDefaults),
+    [ambient, tint] = useState("#302720"),
+    [movement, setMotion] = useState(motion);
+  const title = useRef<HTMLElement>(null);
+  const [box, setBox] = useState([0, 0]);
+  const [simple, simplify] = useState(
+    matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const q = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => simplify(q.matches);
+    q.addEventListener("change", update);
+    return () => q.removeEventListener("change", update);
+  }, []);
+
+  const [width, setWidth] = useState(innerWidth);
+  const [cam, setCam] = useState({ ...initialCamera(innerWidth), hero: count });
+  const sizing = plan(width, cam);
+  const total = sizing.total;
+  const live = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    function resizeScene() {
+      if (innerWidth === width) return;
+      const next = initialCamera(innerWidth),
+        last = initialCamera(width);
+      adjust((v) =>
+        v.diameter === diameterAt(width)
+          ? { ...v, diameter: diameterAt(innerWidth) }
+          : v,
+      );
+      setCam((v) => ({
+        ...v,
+        hero: v.hero === last.hero ? next.hero : v.hero,
+        finalPx: v.finalPx === last.finalPx ? next.finalPx : v.finalPx,
+        endZoom: v.endZoom === last.endZoom ? next.endZoom : v.endZoom,
+      }));
+      setWidth(innerWidth);
+    }
+    window.addEventListener("resize", resizeScene);
+    return () => window.removeEventListener("resize", resizeScene);
+  }, [width]);
   const [f, frameSet] = useState(
     frames[
       names[query.get("frame") === "B" ? 1 : query.get("frame") === "C" ? 2 : 0]
@@ -107,8 +157,8 @@ function Lab() {
   );
   const [clean, hide] = useState(!query.has("edit"));
   const [textOn, letter] = useState(true);
-  const [bg, back] = useState("#191715");
-  const [air, lighting] = useState(8),
+  const [bg, back] = useState("#191613");
+  const [air, lighting] = useState(52),
     [grain, noise] = useState(4);
   const go = (v: number) => {
     slide(v);
@@ -162,13 +212,14 @@ function Lab() {
     const canvas = ref.current!;
     canvas.addEventListener("pointerup", tap);
     scroll();
-    window.addEventListener("resize", scroll);
+    const retain = () => go(state.current.progress);
+    window.addEventListener("resize", retain);
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("keydown", keys);
     window.addEventListener("dblclick", dbl);
     return () => {
       canvas.removeEventListener("pointerup", tap);
-      window.removeEventListener("resize", scroll);
+      window.removeEventListener("resize", retain);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("keydown", keys);
       window.removeEventListener("dblclick", dbl);
@@ -191,7 +242,24 @@ function Lab() {
     [ring, showRing] = useState(false),
     [depth, map] = useState(false);
   const [run, measure] = useState(0);
-  const state = useRef({cam,
+  useEffect(() => {
+    if (!title.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setBox([entry.contentRect.width, entry.contentRect.height]),
+    );
+    observer.observe(title.current);
+    return () => observer.disconnect();
+  }, [textOn]);
+  const framing = {
+    ...f,
+    width: Math.min(78, Math.max(f.width, (100 * box[0]) / width + 6)),
+    height: Math.max(f.height, (100 * box[1]) / innerHeight + 5),
+  };
+  const state = useRef({
+    cam,
+    movement,
+    clean,
+    simple,
     f,
     c,
     s,
@@ -206,8 +274,12 @@ function Lab() {
     dirty: true,
   });
   useEffect(() => {
-    state.current = {cam,
-      f,
+    state.current = {
+      cam,
+      movement,
+      clean,
+      simple,
+      f: framing,
       c,
       s,
       progress,
@@ -236,13 +308,14 @@ function Lab() {
       bench = state.current.run,
       iteration = -1,
       started = 0;
+    const phases: number[] = [];
     const advance = clock(),
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
     function resize() {
       view?.dispose();
       hud.width = innerWidth;
       hud.height = innerHeight;
-      w = create(innerWidth, innerHeight, {...state.current.c,count:total});
+      w = create(innerWidth, innerHeight, { ...state.current.c, count: total });
       layers = identify(w);
       view = tubes(el, w, layers);
       prev = -1;
@@ -254,7 +327,10 @@ function Lab() {
     }
     function input(e: PointerEvent) {
       const a = state.current;
-      const zoom=zoomAt(a.cam,a.progress/100)
+      const zoom = zoomAt(
+        a.cam,
+        a.simple ? Number(a.progress >= 50) : a.progress / 100,
+      );
       const next = {
         x: innerWidth / 2 + (e.clientX - innerWidth / 2) / zoom,
         y: e.clientY / zoom,
@@ -274,7 +350,7 @@ function Lab() {
     function loop(now: number) {
       const a = state.current,
         { c, s } = a;
-      let t = a.progress / 100;
+      let t = a.simple ? Number(a.progress >= 50) : a.progress / 100;
       if (a.run !== bench) {
         bench = a.run;
         document.body.classList.add("measuring");
@@ -286,10 +362,12 @@ function Lab() {
         t = iteration / 60;
         iteration++;
       }
-      const zoom=zoomAt(a.cam,t)
+      const zoom = zoomAt(a.cam, t);
       if (a.dirty) {
         const key = [
-          ...Object.values(a.f),...Object.values(a.cam),
+          ...Object.values(a.movement),
+          ...Object.values(a.f),
+          ...Object.values(a.cam),
           c.length,
           c.upper,
           c.side,
@@ -302,11 +380,11 @@ function Lab() {
         if (key !== layout) {
           layout = key;
           prev = -1;
-          layoutScene(w,innerWidth,innerHeight,c,a.f,a.cam)
+          layoutScene(w, innerWidth, innerHeight, c, a.f, a.cam);
         }
       }
       if (prev !== t) {
-        arrange(w, t);
+        arrange(w, t, a.movement, innerWidth, phases);
         for (const r of w) r.tension = Math.min(1.4, r.tension * s.tension);
         prev = t;
         a.dirty = true;
@@ -317,8 +395,13 @@ function Lab() {
       }
       last = now;
       if (a.dirty) {
-        const lens={...s,zoom,final:a.cam.finalPx/(s.diameter*a.cam.endZoom)};projectLayers(layers,lens,t);
-        view.draw(lens, a.mode, a.track, a.depth);
+        const lens = {
+          ...s,
+          zoom,
+          final: a.cam.finalPx / (s.diameter * a.cam.endZoom),
+        };
+        projectLayers(layers, lens, t, phases);
+        view.draw(lens, a.mode, a.clean ? 0 : a.track, !a.clean && a.depth);
         if (iteration === 61) {
           view.flush();
           const msg =
@@ -334,22 +417,67 @@ function Lab() {
         }
         ctx.clearRect(0, 0, hud.width, hud.height);
         ctx.save();
-        ctx.translate(innerWidth / 2,0);
+        ctx.translate(innerWidth / 2, 0);
         ctx.scale(zoom, zoom);
-        ctx.translate(-innerWidth / 2,0);
+        ctx.translate(-innerWidth / 2, 0);
         ctx.fillStyle = "#fc814e";
         ctx.strokeStyle = "#ffffff88";
-        if (a.dots)
+        if (!a.clean && a.dots)
           for (const r of w)
             for (const p of r.points) ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
-        if (a.ring && cursor) {
+        if (!a.clean && a.track && w[a.track - 1]) {
+          const r = w[a.track - 1],
+            mid = r.points[Math.floor(r.points.length / 2)];
+          ctx.lineWidth = 1.5 / zoom;
+          ctx.strokeStyle = "#ffb68a";
+          ctx.beginPath();
+          for (const p of r.points) ctx.lineTo(p.looseX, p.looseY);
+          ctx.stroke();
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(r.warpX, 0);
+          ctx.lineTo(r.warpX, innerHeight / zoom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Sample the same reversible rest path without disturbing live particles.
+          const sample = structuredClone(r);
+          sample.awake = false;
+          ctx.strokeStyle = "#9ce3e1";
+          ctx.beginPath();
+          for (let i = 0; i <= 32; i++) {
+            arrange([sample], i / 32, a.movement, innerWidth);
+            const point = sample.points[Math.floor(sample.points.length / 2)];
+            ctx.lineTo(point.x, point.y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.font = 14 / zoom + "px Satoshi";
+          ctx.fillText(
+            "#" + r.id + " · Δ " + Math.round(r.warpX - r.origin) + " px",
+            mid.x,
+            mid.y,
+          );
+        }
+        if (!a.clean && a.ring && cursor) {
           ctx.beginPath();
           ctx.arc(cursor.x, cursor.y, c.radius, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.restore();
-        live.current!.textContent=visibleCount(w,innerWidth,zoom)+" / "+total+" yarns · "+zoom.toFixed(2)+"×"
-        const widths = layers.filter((_,i)=>w[i].points.some(p=>Math.abs(p.x-innerWidth/2)<=innerWidth/(2*zoom))).map((r) => r.projected *zoom);
+        live.current!.textContent =
+          visibleCount(w, innerWidth, zoom) +
+          " / " +
+          total +
+          " yarns · " +
+          zoom.toFixed(2) +
+          "×";
+        const widths = layers
+          .filter((_, i) =>
+            w[i].points.some(
+              (p) => Math.abs(p.x - innerWidth / 2) <= innerWidth / (2 * zoom),
+            ),
+          )
+          .map((r) => r.projected * zoom);
         const picked = layers[a.track - 1];
         readout.current!.textContent = picked
           ? "#" +
@@ -357,7 +485,7 @@ function Lab() {
             " · Z " +
             picked.z.toFixed(3) +
             " · " +
-            (picked.projected*zoom).toFixed(2) +
+            (picked.projected * zoom).toFixed(2) +
             " px"
           : Math.min(...widths).toFixed(2) +
             "–" +
@@ -388,7 +516,14 @@ function Lab() {
   ) {
     return (Object.keys(spec) as K[]).map((k) => {
       const [name, min, max, step] = spec[k];
-      if((Object.is(spec,options)&&["zoom","final","spacing","diameter"].includes(k)) || (Object.is(spec,sliders)&&k==="count") || (Object.is(spec,cameraFields)&&k==="override"))return null;
+      if (
+        (Object.is(spec, frameFields) && ["x", "y"].includes(k)) ||
+        (Object.is(spec, options) &&
+          ["zoom", "final", "spacing", "diameter"].includes(k)) ||
+        (Object.is(spec, sliders) && k === "count") ||
+        (Object.is(spec, cameraFields) && k === "override")
+      )
+        return null;
       if (
         [
           "thickness",
@@ -425,10 +560,20 @@ function Lab() {
       <div
         className="atmosphere"
         style={{
-          background: `radial-gradient(ellipse at ${f.x}% ${f.y}%,rgba(227,202,164,${air / 100}),transparent 66%),radial-gradient(ellipse at center, transparent 26%,rgba(0,0,0,.45)),${bg}`,
+          background: `radial-gradient(ellipse 90% 84% at 47% 46%, transparent 24%, rgba(0,0,0,${paper.edge / 100})),radial-gradient(ellipse 68% 66% at 43% 40%, ${ambient}${Math.round(
+            air * 2.55,
+          )
+            .toString(16)
+            .padStart(2, "0")},transparent),${bg}`,
         }}
       >
-        <div className="grain" style={{ opacity: grain / 100 }} />
+        <div
+          className="grain"
+          style={{
+            opacity: grain / 100,
+            backgroundSize: paper.scale * 1.68 + "px",
+          }}
+        />
       </div>
       <canvas ref={ref} aria-label="3D cotton yarn" />
       <canvas
@@ -437,18 +582,34 @@ function Lab() {
       />
       {textOn && (
         <main
+          ref={title}
           className="hero"
           style={{
             top: f.y + "%",
             left: f.x + "%",
-            opacity: Math.max(0, 1 - progress / 19),
+            opacity: simple
+              ? Number(progress < 50)
+              : Math.max(0, 1 - progress / 19),
           }}
         >
-          <h1>
+          <h1
+            style={{
+              fontWeight: type.weight,
+              fontSize: "calc(var(--heading) * " + type.size / 100 + ")",
+              lineHeight: type.leading / 100,
+              letterSpacing: type.tracking / 100 + "em",
+            }}
+          >
             Traces of a<br />
-            Human <em>Hand</em>
+            Human Hand
           </h1>
-          <p>Everything we touch carries something of us.</p>
+          <p
+            style={{
+              fontSize: "calc(var(--subtitle) * " + type.subtitle / 100 + ")",
+            }}
+          >
+            Everything we touch carries something of us.
+          </p>
         </main>
       )}
       {progress < 9 && (
@@ -507,11 +668,24 @@ function Lab() {
               ),
             )}
           </select>
-          <select aria-label="Warp density" value={cam.override||!gaps.includes(cam.gap)?"":cam.gap} onChange={e=>setCam({...cam,gap:+e.target.value,override:0})}>
-           <option value="" disabled>Custom density</option>
-           {gaps.map((v,i)=><option value={v} key={v}>{["Tight","Balanced","Open"][i]} · {v}% gap</option>)}
+          <select
+            aria-label="Warp density"
+            value={cam.override || !gaps.includes(cam.gap) ? "" : cam.gap}
+            onChange={(e) =>
+              setCam({ ...cam, gap: +e.target.value, override: 0 })
+            }
+          >
+            <option value="" disabled>
+              Custom density
+            </option>
+            {gaps.map((v, i) => (
+              <option value={v} key={v}>
+                {["Tight", "Balanced", "Open"][i]} · {v}% gap
+              </option>
+            ))}
           </select>
-          <span ref={live}/><span ref={readout} />
+          <span ref={live} />
+          <span ref={readout} />
           <span title="Centre-to-centre spacing at full warp">
             {sizing.pitch.toFixed(2)} px pitch
           </span>
@@ -540,13 +714,18 @@ function Lab() {
               <button onClick={() => reset(version + 1)}>Reset</button>
               <button
                 onClick={() => {
-                  set(start);setCam(initialCamera(innerWidth));
-                  adjust(baselines);
+                  set(start);
+                  setCam(initialCamera(innerWidth));
+                  adjust({ ...baselines, diameter: diameterAt(innerWidth) });
                   go(0);
                   frameSet(frames[names[0]]);
                   letter(true);
-                  back("#191715");
-                  lighting(8);
+                  back("#191613");
+                  lighting(52);
+                  setType(typeDefaults);
+                  setMotion(motion);
+                  setPaper(paperDefaults);
+                  tint("#302720");
                   noise(4);
                   choose(2);
                   pause(false);
@@ -568,12 +747,97 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
-            <label>Auto-fit warp count<input type="checkbox" checked={!cam.override} onChange={e=>setCam({...cam,override:e.target.checked?0:total})}/></label>
-            <label>Total scene yarns<input type="range" min={cam.hero+2} max={400} value={total} onChange={e=>setCam({...cam,override:+e.target.value})}/><output>{total}</output></label>
-            <label>Hero diameter (px)<input type="range" min="5" max="12" step=".05" value={s.diameter} onChange={e=>adjust({...s,diameter:+e.target.value})}/><output>{s.diameter}</output></label>
-            {fields(cameraFields,cam,(v)=>setCam({...v,override:v.gap!==cam.gap?0:v.override}))}
-            <p>Warp pitch {sizing.pitch.toFixed(2)} px · gap {sizing.gap.toFixed(2)} px ({Math.round(100*sizing.gap/cam.finalPx)}%)</p>
+            <h3>Typography</h3>
+            {fields(
+              {
+                weight: ["Heading weight", 300, 700, 10],
+                size: ["Heading size (%)", 75, 115, 1],
+                leading: ["Line height (%)", 86, 120, 1],
+                tracking: ["Tracking (em × 100)", -5, 3, 0.5],
+                subtitle: ["Subtitle size (%)", 80, 125, 1],
+              },
+              type,
+              setType,
+            )}
+            {fields(
+              { x: frameFields.x, y: frameFields.y },
+              { x: f.x, y: f.y },
+              (v) => frameSet({ ...f, ...v }),
+            )}
+            <h3>Yarn choreography</h3>
+            {fields(
+              {
+                start: ["Start spread (%)", 0, 40, 1],
+                finish: ["Finish spread (%)", 0, 40, 1],
+                easing: ["Easing variation", 0, 100, 1],
+                travel: ["Lateral drift limit (%)", 0, 20, 1],
+                path: ["Path variation", 0, 100, 1],
+                depthSpread: ["Depth variation", 0, 100, 1],
+                straighten: ["Straightening", 0, 75, 1],
+              },
+              movement,
+              setMotion,
+            )}
+            <h3>Responsive composition</h3>
+            <label>
+              Auto-fit warp count
+              <input
+                type="checkbox"
+                checked={!cam.override}
+                onChange={(e) =>
+                  setCam({ ...cam, override: e.target.checked ? 0 : total })
+                }
+              />
+            </label>
+            <label>
+              Total scene yarns
+              <input
+                type="range"
+                min={cam.hero + 2}
+                max={400}
+                value={total}
+                onChange={(e) => setCam({ ...cam, override: +e.target.value })}
+              />
+              <output>{total}</output>
+            </label>
+            <label>
+              Hero diameter (px)
+              <input
+                type="range"
+                min="3"
+                max="12"
+                step=".05"
+                value={s.diameter}
+                onChange={(e) => adjust({ ...s, diameter: +e.target.value })}
+              />
+              <output>{s.diameter}</output>
+            </label>
+            {fields(cameraFields, cam, (v) =>
+              setCam({ ...v, override: v.gap !== cam.gap ? 0 : v.override }),
+            )}
+            <p>
+              Warp pitch {sizing.pitch.toFixed(2)} px · gap{" "}
+              {sizing.gap.toFixed(2)} px (
+              {Math.round((100 * sizing.gap) / cam.finalPx)}%)
+            </p>
             {fields(frameFields, f, frameSet)}
+            <h3>Background</h3>
+            <label>
+              Ambient colour
+              <input
+                type="color"
+                value={ambient}
+                onChange={(e) => tint(e.target.value)}
+              />
+            </label>
+            {fields(
+              {
+                scale: ["Grain scale (%)", 50, 200, 1],
+                edge: ["Edge darkening", 0, 80, 1],
+              },
+              paper,
+              setPaper,
+            )}
             <label>
               Charcoal
               <input
@@ -587,7 +851,7 @@ function Lab() {
               <input
                 type="range"
                 min="0"
-                max="25"
+                max="100"
                 value={air}
                 onChange={(e) => lighting(+e.target.value)}
               />
@@ -604,6 +868,7 @@ function Lab() {
               />
               <output>{grain}</output>
             </label>
+            <h3>Diagnostics and material</h3>
             <label>
               Depth colours
               <input

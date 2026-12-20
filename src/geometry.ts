@@ -50,11 +50,12 @@ export function create(width: number, height: number, c: Settings) {
       dye:
         draft[index % draft.length] === "B"
           ? tone < 0.38
-            ? "#203348"
-            : "#304760"
+            ? "#304b68"
+            : "#446483"
           : tone < 0.38
             ? "#C5B79F"
-            : "#E3D9C5",
+            : "#DCD0B8",
+      origin:0,
       warpX,
       delay,
       points,
