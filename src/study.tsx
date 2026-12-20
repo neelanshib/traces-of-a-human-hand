@@ -1,3 +1,4 @@
+import { contact, nearest, handling, flexibility, isTap } from "./tactile";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { defaults, presets, visuals, type Settings } from "./config";
@@ -255,7 +256,12 @@ function Lab() {
     width: Math.min(78, Math.max(f.width, (100 * box[0]) / width + 6)),
     height: Math.max(f.height, (100 * box[1]) / innerHeight + 5),
   };
+  const pointer = useRef<HTMLDivElement>(null);
+  const [feel, setFeel] = useState(handling),
+    [enabled, enable] = useState(true);
   const state = useRef({
+    feel,
+    enabled,
     cam,
     movement,
     clean,
@@ -275,6 +281,8 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      feel,
+      enabled,
       cam,
       movement,
       clean,
@@ -300,6 +308,9 @@ function Lab() {
     let w: ReturnType<typeof create>,
       layers: ReturnType<typeof identify>,
       view: ReturnType<typeof tubes>;
+    let touchLayer: ReturnType<typeof contact>;
+    const icon = pointer.current!;
+    let down: Position | undefined, owner: number | undefined;
     let cursor: Position | undefined,
       frame = 0,
       last = performance.now(),
@@ -317,7 +328,9 @@ function Lab() {
       hud.height = innerHeight;
       w = create(innerWidth, innerHeight, { ...state.current.c, count: total });
       layers = identify(w);
-      view = tubes(el, w, layers);
+      cancel();
+      touchLayer = contact(w, layers);
+      view = tubes(el, touchLayer.displayed, layers);
       prev = -1;
       layout = "";
       iteration = -1;
@@ -325,32 +338,95 @@ function Lab() {
       meter.current!.textContent = "";
       state.current.dirty = true;
     }
+
+    function cancel() {
+      down = undefined;
+      touchLayer?.release(state.current.feel, true);
+      if (owner !== undefined && el.hasPointerCapture(owner))
+        el.releasePointerCapture(owner);
+      owner = undefined;
+      cursor = undefined;
+      icon.hidden = true;
+      el.style.cursor = "";
+    }
     function input(e: PointerEvent) {
       const a = state.current;
-      const zoom = zoomAt(
-        a.cam,
-        a.simple ? Number(a.progress >= 50) : a.progress / 100,
-      );
-      const next = {
-        x: innerWidth / 2 + (e.clientX - innerWidth / 2) / zoom,
-        y: e.clientY / zoom,
-        time: e.timeStamp,
-      };
-      const tap = e.type === "pointerdown" && e.pointerType === "touch";
       if (
-        !reduced.matches &&
-        !a.paused &&
-        e.isPrimary &&
-        (tap || (cursor && e.type === "pointermove"))
-      )
-        disturb(w, a.c, tap ? next : cursor!, next, tap);
+        !e.isPrimary ||
+        !a.enabled ||
+        a.paused ||
+        reduced.matches ||
+        iteration >= 0
+      ) {
+        cancel();
+        return;
+      }
+      const t = a.progress / 100,
+        zoom = zoomAt(a.cam, t),
+        mobile = e.pointerType === "touch";
+      const screen = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+      const next = {
+        x: innerWidth / 2 + (screen.x - innerWidth / 2) / zoom,
+        y: screen.y / zoom,
+        time: screen.time,
+      };
+      const radius =
+        (a.feel.detection *
+          (mobile ? 1.7 : 1) *
+          Math.min(1, innerWidth / 520 + 0.32)) /
+        zoom;
+      if (mobile) {
+        icon.hidden = true;
+        el.style.cursor = "";
+        if (e.type === "pointerdown") down = screen;
+        if (down && !isTap(down, screen)) down = undefined;
+        if (e.type === "pointerup" && down) {
+          const hit = nearest(touchLayer.displayed, layers, next, radius);
+          if (hit) {
+            touchLayer.hold(hit, next, t, a.feel);
+            touchLayer.release(a.feel);
+          }
+          down = undefined;
+        }
+        return;
+      }
+      const hit = touchLayer.held
+        ? undefined
+        : nearest(touchLayer.displayed, layers, next, radius);
+      if (e.type === "pointerdown" && e.button === 0 && hit) {
+        owner = e.pointerId;
+        el.setPointerCapture(owner);
+        touchLayer.hold(hit, next, t, a.feel);
+      } else if (e.type === "pointerup" && owner === e.pointerId) {
+        owner = undefined;
+        touchLayer.release(a.feel);
+      } else if (e.type === "pointermove") {
+        if (touchLayer.held) touchLayer.move(next, a.feel, zoom, innerWidth);
+        else if (cursor && !e.buttons && t < 1)
+          disturb(
+            w,
+            { ...a.c, strength: a.c.strength * flexibility(t, a.feel) },
+            cursor,
+            next,
+          );
+      }
       cursor = next;
+      icon.hidden = false;
+      el.style.cursor = "none";
+      icon.style.transform =
+        "translate3d(" + screen.x + "px," + screen.y + "px,0)";
+      icon.style.setProperty("--diameter", a.feel.cursorSize + "px");
+      icon.dataset.mode = touchLayer.held ? "held" : hit ? "near" : "free";
       if (a.ring) a.dirty = true;
     }
     function loop(now: number) {
       const a = state.current,
         { c, s } = a;
       let t = a.simple ? Number(a.progress >= 50) : a.progress / 100;
+      if (!a.enabled || a.simple || a.paused || a.run !== bench) {
+        cancel();
+        touchLayer.clear();
+      }
       if (a.run !== bench) {
         bench = a.run;
         document.body.classList.add("measuring");
@@ -393,6 +469,7 @@ function Lab() {
         advance((now - last) / 1000, () => step(w, c));
         a.dirty = true;
       }
+      if (touchLayer.tick((now - last) / 1000, a.feel, t)) a.dirty = true;
       last = now;
       if (a.dirty) {
         const lens = {
@@ -401,6 +478,7 @@ function Lab() {
           final: a.cam.finalPx / (s.diameter * a.cam.endZoom),
         };
         projectLayers(layers, lens, t, phases);
+        touchLayer.render(a.feel, t);
         view.draw(lens, a.mode, a.clean ? 0 : a.track, !a.clean && a.depth);
         if (iteration === 61) {
           view.flush();
@@ -497,14 +575,37 @@ function Lab() {
     }
     resize();
     window.addEventListener("resize", resize);
-    el.onpointerenter = el.onpointermove = el.onpointerdown = input;
-    el.onpointerleave = el.onpointercancel = () => {
-      cursor = undefined;
-      state.current.dirty = true;
+
+    el.onpointerenter =
+      el.onpointermove =
+      el.onpointerdown =
+      el.onpointerup =
+        input;
+    el.onpointerleave = () => {
+      if (owner === undefined) cancel();
     };
+    el.onlostpointercapture = () => {
+      if (owner !== undefined) cancel();
+    };
+    el.onpointercancel = cancel;
+    function scrolling() {
+      down = undefined;
+      if (owner !== undefined) {
+        touchLayer.release(state.current.feel, true);
+        if (el.hasPointerCapture(owner)) el.releasePointerCapture(owner);
+        owner = undefined;
+      }
+      cursor = undefined;
+      icon.dataset.mode = "free";
+    }
+    window.addEventListener("scroll", scrolling, { passive: true });
+    window.addEventListener("blur", cancel);
     frame = requestAnimationFrame(loop);
     return () => {
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scrolling);
+      window.removeEventListener("blur", cancel);
+      cancel();
       cancelAnimationFrame(frame);
       view.dispose();
     };
@@ -570,11 +671,12 @@ function Lab() {
         <div
           className="grain"
           style={{
-            opacity: grain / 100,
-            backgroundSize: paper.scale * 1.68 + "px",
+            opacity: Math.min(1, grain / 9),
+            transform: "scale(" + (1 + (paper.scale - 50) / 500) + ")",
           }}
         />
       </div>
+      <div ref={pointer} hidden className="touch-cursor" aria-hidden="true" />
       <canvas ref={ref} aria-label="3D cotton yarn" />
       <canvas
         ref={overlay}
@@ -724,6 +826,8 @@ function Lab() {
                   lighting(52);
                   setType(typeDefaults);
                   setMotion(motion);
+                  setFeel(handling);
+                  enable(true);
                   setPaper(paperDefaults);
                   tint("#302720");
                   noise(4);
@@ -747,6 +851,30 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Touch and pull</h3>
+            <label>
+              Enable interaction
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) => enable(e.target.checked)}
+              />
+            </label>
+            {fields(
+              {
+                cursorSize: ["Cursor size (px)", 14, 40, 1],
+                detection: ["Detection radius", 1, 18, 1],
+                pull: ["Maximum pull (px)", 5, 96, 1],
+                elastic: ["Elasticity", 16, 38, 1],
+                resistance: ["Pull tension", 0.5, 2, 0.05],
+                vibration: ["Release vibration", 0, 1, 0.05],
+                decay: ["Release damping", 8, 28, 1],
+                neighbours: ["Neighbour influence", 0, 0.3, 0.01],
+                falloff: ["Scroll resistance", 0.5, 2, 0.05],
+              },
+              feel,
+              setFeel,
+            )}
             <h3>Typography</h3>
             {fields(
               {

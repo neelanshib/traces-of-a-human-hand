@@ -17,7 +17,7 @@ canvas {
 .grain {
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background: center / cover no-repeat url("./paper.png");
 }
 .hero {
   position: fixed;
@@ -173,5 +173,48 @@ html {
 @media (max-height: 480px) {
   .hero {
     --subtitle: 14px;
+  }
+}
+
+.atmosphere {
+  overflow: hidden;
+}
+.touch-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+  color: #efe4d2;
+}
+.touch-cursor::before,
+.touch-cursor::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.touch-cursor::before {
+  width: var(--diameter);
+  height: var(--diameter);
+  border: 1px solid;
+  transition: transform 0.16s ease-out;
+}
+.touch-cursor::after {
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+}
+.touch-cursor[data-mode="near"]::before {
+  transform: translate(-50%, -50%) scale(0.78);
+}
+.touch-cursor[data-mode="held"]::before {
+  transform: translate(-50%, -50%) scale(0.56);
+  background: #efe4d22b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .touch-cursor {
+    display: none;
   }
 }
