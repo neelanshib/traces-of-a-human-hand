@@ -27,8 +27,10 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | tactile | 9668577 | Temporary spring displacement, segment picking, hover cursor, touch plucks and fixed supplied charcoal texture. 42 tests passed. | CvP2di0_ |
 | tactile-baseline | 40558be | Approved tactile checkpoint before Stage 03. | CvP2di0_ |
 | weave | 1469b83 | Repetition. Deterministic three-dimensional sheds, alternating picks and packing on the existing warp. 48 tests passed. | Crw9pL49 |
+| weave-baseline | a9030f2 | Stage 03 before the dye and typography changes. | Crw9pL49 |
+| indigo | 5945d68 | Shared #284B80 cotton dye with neutral brightness at 55. Removed the caption overlay. Inspected hero, warp and macro weave. 50 tests passed. | DBg9w1vX |
 
-The viewer pairs .lab-versions/tactile and .lab-versions/weave on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+The viewer pairs .lab-versions/weave and .lab-versions/indigo on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
 
 Stage 03 starts at full alignment and uses the same ordered warp positions. Separate weft rows alternate starting sides with ends beyond the frame. The initial draft uses plain weave with indigo test bands. Defaults in src/draft.ts use equal nominal diameters, pitch 1.13×, depth 1.04×, shed 0.22× and packing 0.23×. Phase weights are 14/60/14/12. The minimum pitch is 1.06× and the row limit is 600. Controls offer alternate drafts and inspection cameras. The rendering uses crossing knots and compressed cotton cross sections, without a general collision solver.
 
