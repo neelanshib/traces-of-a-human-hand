@@ -1,3 +1,4 @@
+import { choreography, framing as weaveFraming } from "./choreography";
 import { cotton } from "./palette.ts";
 import { draft, loom, patterns, type Draft } from "./draft";
 import { beat } from "./weave";
@@ -280,7 +281,9 @@ function Lab() {
     [camera, look] = useState("Front");
   const mobileMeter = useRef<HTMLSpanElement>(null);
   const report = useRef<HTMLDivElement>(null);
+  const [effects, setEffects] = useState(choreography);
   const state = useRef({
+    effects,
     indigo,
     position,
     weaving,
@@ -310,6 +313,7 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      effects,
       indigo,
       position,
       weaving,
@@ -578,6 +582,7 @@ function Lab() {
           (iteration < 0 || testingCloth) &&
           textile
             ? {
+                motion: a.simple ? undefined : a.effects,
                 draft: textile,
                 settings: a.settings,
                 progress: q,
@@ -635,8 +640,13 @@ function Lab() {
         }
         ctx.clearRect(0, 0, hud.width, hud.height);
         ctx.save();
-        ctx.translate(innerWidth / 2, 0);
-        ctx.scale(zoom, zoom);
+        const frameView =
+          stage && stage.camera === "Front"
+            ? weaveFraming(stage.draft, stage.settings, q, stage.motion)
+            : undefined;
+        const screenZoom = zoom * (frameView?.factor ?? 1);
+        ctx.translate(innerWidth / 2, -(frameView?.top ?? 0) * screenZoom);
+        ctx.scale(screenZoom, screenZoom);
         ctx.translate(-innerWidth / 2, 0);
         ctx.fillStyle = "#fc814e";
         ctx.strokeStyle = "#ffffff88";
@@ -683,19 +693,20 @@ function Lab() {
         }
         ctx.restore();
         live.current!.textContent =
-          visibleCount(w, innerWidth, zoom) +
+          visibleCount(w, innerWidth, screenZoom) +
           " / " +
           total +
           " yarns · " +
-          zoom.toFixed(2) +
+          screenZoom.toFixed(2) +
           "×";
         const widths = layers
           .filter((_, i) =>
             w[i].points.some(
-              (p) => Math.abs(p.x - innerWidth / 2) <= innerWidth / (2 * zoom),
+              (p) =>
+                Math.abs(p.x - innerWidth / 2) <= innerWidth / (2 * screenZoom),
             ),
           )
-          .map((r) => r.projected * zoom);
+          .map((r) => r.projected * screenZoom);
         const picked = layers[a.track - 1];
         readout.current!.textContent = picked
           ? "#" +
@@ -703,7 +714,7 @@ function Lab() {
             " · Z " +
             picked.z.toFixed(3) +
             " · " +
-            (picked.projected * zoom).toFixed(2) +
+            (picked.projected * screenZoom).toFixed(2) +
             " px"
           : Math.min(...widths).toFixed(2) +
             "–" +
@@ -984,6 +995,7 @@ function Lab() {
                   setType(typeDefaults);
                   setMotion(motion);
                   configure(loom);
+                  setEffects(choreography);
                   selectDraft("Plain · indigo bands");
                   look("Front");
                   reverse(false);
@@ -1087,6 +1099,75 @@ function Lab() {
                   ...v,
                   rows: v.spacing === settings.spacing ? v.rows : 0,
                 }),
+            )}
+            <h3>Travelling tension</h3>
+            <label>
+              Enable tension wave
+              <input
+                type="checkbox"
+                checked={effects.wave}
+                onChange={(e) =>
+                  setEffects({ ...effects, wave: e.target.checked })
+                }
+              />
+            </label>
+            {fields(
+              {
+                amplitude: ["Lift × diameter", 0, 0.5, 0.01],
+                radius: ["Radius in ends", 2, 10, 0.5],
+                lateral: ["Lateral share", 0, 0.35, 0.01],
+                nearby: ["Neighbour influence", 0, 1, 0.01],
+                damping: ["Settling damping", 1, 3, 0.05],
+                lead: ["Leading extent", 0.4, 2, 0.05],
+                trail: ["Trailing extent", 0.4, 3, 0.05],
+              },
+              effects.tension,
+              (tension) => setEffects({ ...effects, tension }),
+            )}
+            <h3>Fabric curvature</h3>
+            <label>
+              Enable curvature
+              <input
+                type="checkbox"
+                checked={effects.curve}
+                onChange={(e) =>
+                  setEffects({ ...effects, curve: e.target.checked })
+                }
+              />
+            </label>
+            {fields(
+              {
+                height: ["Maximum rise (%)", 0, 9, 0.25],
+                direction: ["Direction", -1, 1, 2],
+                asymmetry: ["Asymmetry", -1, 1, 0.02],
+                onset: ["Curvature onset", 0, 0.8, 0.01],
+                power: ["Progression", 0.7, 2, 0.05],
+                softness: ["Boundary softness", 0.2, 0.65, 0.01],
+              },
+              effects.surface,
+              (surface) => setEffects({ ...effects, surface }),
+            )}
+            <h3>Weaving camera</h3>
+            <label>
+              Progressive zoom
+              <input
+                type="checkbox"
+                checked={effects.zoom}
+                onChange={(e) =>
+                  setEffects({ ...effects, zoom: e.target.checked })
+                }
+              />
+            </label>
+            {fields(
+              {
+                start: ["Starting zoom", 1, 1.12, 0.01],
+                end: ["Final zoom", 1, 1.4, 0.01],
+                onset: ["Zoom onset", 0, 0.6, 0.01],
+                power: ["Progression curve", 0.7, 2, 0.01],
+                responsive: ["Portrait framing", 0, 1, 0.05],
+              },
+              effects.lens,
+              (lens) => setEffects({ ...effects, lens }),
             )}
             <h3>Touch and pull</h3>
             <label>

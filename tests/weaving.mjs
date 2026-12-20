@@ -1,4 +1,5 @@
 import test from "node:test";
+import { choreography } from "../src/choreography.ts";
 import assert from "node:assert/strict";
 import { initialCamera, plan, layoutScene, diameterAt } from "../src/camera.ts";
 import { create } from "../src/geometry.ts";
@@ -96,7 +97,7 @@ for (const [width, height] of [
       ]) {
         const b = beat(progress, d, loom);
         const frame = view.update(
-          { draft: d, settings: loom, progress, debug: false, camera: "Front" },
+          { draft: d, settings: loom, progress, debug: false, camera: "Front", motion: choreography },
           initial,
           width,
         );

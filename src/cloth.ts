@@ -1,3 +1,4 @@
+import { response, type Choreography } from "./choreography.ts";
 import { applyDye, cotton, type DyeOverride } from "./palette.ts";
 import * as T from "three";
 import type { World } from "./geometry";
@@ -5,6 +6,7 @@ import type { Layers, Parameters } from "./spatial";
 import type { Draft, Options } from "./draft";
 import { beat, crossing } from "./weave.ts";
 export type Stage = {
+  motion?: Choreography;
   draft: Draft;
   settings: Options;
   progress: number;
@@ -82,6 +84,28 @@ export function cloth(world: World, layers: Layers) {
       const size = layers[order[col]].projected;
       for (let row = 0; row <= b.index; row++) {
         const z = crossing(d, b, o, row, col, size);
+        if (row === b.index && stage.motion?.wave) {
+          const force = response(d, b, col, stage.progress, stage.motion);
+          if (force > 0) {
+            // Expand the active shed outwards only. Keep lateral play below the pick.
+            const side = d.rows[row].fromRight ? -1 : 1;
+            const lift = -d.sign(row, col) * force * size;
+            z.warp += lift;
+            const sway =
+              side *
+              Math.min(
+                force * stage.motion.tension.lateral * size,
+                0.3 * Math.max(0, d.step - size),
+              );
+            for (let k = 1; k <= 6 && row + k < d.rows.length; k++) {
+              const q = 4 * (col * stride + row + k + 1),
+                u = k / 7;
+              const fall = (1 - u) ** 2 * (1 + 2 * u);
+              data[q + 2] += lift * fall;
+              data[q] += sway * fall * Math.min(1, k / 2);
+            }
+          }
+        }
         write(col, row + 1, z.warp);
         if (row === 0) write(col, 0, z.warp);
         if (row === d.rows.length - 1) write(col, row + 2, z.warp);

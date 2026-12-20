@@ -1,3 +1,4 @@
+import { framing } from "./choreography";
 import { applyDye, type DyeOverride } from "./palette.ts";
 import { cloth, type Stage } from "./cloth";
 import * as T from "three";
@@ -10,6 +11,8 @@ const vertex = `
 uniform highp sampler2D paths;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
+uniform vec4 roll;
+uniform vec3 field;
 varying vec3 dye;
 varying vec4 fibre;
 vec4 path(int row,int i){return texelFetch(paths,ivec2(clamp(i,0,n),row),0);}
@@ -59,6 +62,22 @@ const bend = `
  float u=clamp((t-.17)/.66,0.,1.);
  objectNormal=normalize(radial-vec3(dir,0.)*radial.z*slope*6.*u*(1.-u)/.66);
  dye*=1.-.3*smoothstep(0.,R,-center.z);
+ // Shared spatial shear F(x,y,z) = (x,y,z+h(x,y)). Equal XY receives
+ // exactly the same lift. Transform normals by the inverse transpose.
+ if(roll.x!=0.){
+   float x=(yarnPosition.x-field.x)/field.y;
+   float y=-yarnPosition.y/field.z;
+   float a=roll.w;
+   float r=x-a*(.38-.54*y);
+   float shape=.85-.74*r*r+.12*x*y-.18*y*y;
+   float v=clamp((roll.y+yarnPosition.y)/roll.z,0.,1.);
+   float fade=v*v*(3.-2.*v);
+   float dx=(-1.48*r+.12*y)/field.y;
+   float dy=(1.48*r*a*.54-.12*x+.36*y)/field.z;
+   vec2 slopeXY=roll.x*(fade*vec2(dx,dy)+vec2(0.,shape*6.*v*(1.-v)/roll.z));
+   yarnPosition.z+=roll.x*shape*fade;
+   objectNormal=normalize(vec3(objectNormal.xy-objectNormal.z*slopeXY,objectNormal.z));
+ }
  }
  fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
 `;
@@ -127,6 +146,8 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     stamp = "";
   const uniforms = {
     woven: { value: false },
+    roll: { value: new T.Vector4() },
+    field: { value: new T.Vector3() },
     paths: { value: paths },
     twist: { value: 1 },
     detail: { value: 1 },
@@ -231,6 +252,23 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           focus,
         } = fabric.update(stage, s, width);
         const diag = stage.camera !== "Front";
+        const f = framing(
+          stage.draft,
+          stage.settings,
+          stage.progress,
+          stage.motion,
+        );
+        uniforms.roll.value.set(f.height, f.edge, f.softness, f.asymmetry);
+        uniforms.field.value.set(
+          width / 2,
+          stage.draft.width / 2,
+          stage.draft.height,
+        );
+        if (!diag) {
+          camera.zoom = s.zoom * f.factor;
+          camera.position.y = height * (1 - 1 / camera.zoom) * 0.5 - f.top;
+          camera.updateProjectionMatrix();
+        }
         const level = stage.settings.detail;
         const quality = diag ? 8 : level === 2 ? 8 : 4;
         const code = [knots, quality, level, diag].join();
