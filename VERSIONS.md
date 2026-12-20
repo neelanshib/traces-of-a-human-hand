@@ -36,8 +36,11 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | tempo | ed70836 | Same textile with 55% less weaving scroll and a 2× frontal approach. 60 tests passed. | DrsF6tSN |
 | continuity | add26dc | Keeps aligned warp samples and surface fibres below the local tension wave. 63 tests passed. | C352yfit |
 | lens | 5639221 | Within the Weave adds a registered detail camera and optional exploration. 74 tests passed. | CK9tlUvV |
+| drape | a910079 | Natural Cotton adds shared folds, damped settling, finite picks and reversible edge reveal. 84 tests passed. | CHH_onEr |
 
-The viewer pairs .lab-versions/continuity and .lab-versions/lens on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+The viewer pairs .lab-versions/lens and .lab-versions/drape on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+
+Natural Cotton uses a 65 × 177 surface sampled by both cameras. Fold depth starts at 15% fabric completion. A damped spring settles into a deterministic shape. Defaults and presets are in src/drape.ts. Exploration runs for 150vh and adds 75% of the initial fabric height rounded up to a full pick. Lens contraction starts at 77% and camera pull-back at 78%, ending at 1.16×. The final warp ends remain unbound. Use Textile Exploration to jump between states and Cloth Physics to inspect the mesh. Browser checks covered desktop, tablet and phone layouts. Physical mobile hardware remains untested.
 
 Continuity fixes the abrupt change from four to three sides per distant ply and the loss of loose fibres. The first pick now keeps the original aligned samples below the six-row tension envelope. Transition diagnostics compare aligned, zero, 0.1, 0.5, 1, 2 and 5 percent with independent overrides. At 1280 × 720 the default view kept 330 warp ends and 55,338 surface fibre segments through these stops.
 

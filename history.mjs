@@ -25,6 +25,7 @@ const versions = [
  ['tempo','Accelerated weave','Figured cotton · 2.925 screens · 2× approach'],
  ['continuity','Continuous warp','Retained surface fibres · local crossing detail'],
  ['lens','Within the Weave','Live 3.5× lens · one screen of exploration'],
+ ['drape','Natural Cotton','Shared folds · 150vh exploration · lower edge'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -32,7 +33,7 @@ pages.set('/density/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions
 pages.set('/hero/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/hero/dist/THREE-LICENSE.txt')])
 for(const [id] of versions){
  const root=join('.lab-versions',id,'dist')
- if(['pullback','poster','tactile','weave','indigo','choreography','textile','tempo','continuity','lens'].includes(id)) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
+ if(['pullback','poster','tactile','weave','indigo','choreography','textile','tempo','continuity','lens','drape'].includes(id)) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  const html=readFileSync(join(root,'index.html'),'utf8')
  pages.set('/'+id+'/', ['text/html',html.replaceAll('"/assets/', '"/'+id+'/assets/')])
  for(const asset of readdirSync(join(root,'assets'))){
@@ -64,7 +65,7 @@ select{flex:1;min-width:0}small{padding:3px 15px 13px;color:#c4bdb1}iframe{flex:
 </style><main></main>
 <script>
 const versions=${JSON.stringify(versions)}
-for(const [i,initial] of ['continuity','lens'].entries()){
+for(const [i,initial] of ['lens','drape'].entries()){
  const panel=document.createElement('section')
  panel.innerHTML='<header><select aria-label="Version '+(i+1)+'">${options}</select><a target="_blank" rel="noopener">Open ↗</a></header><small></small><iframe></iframe>'
  document.querySelector('main').append(panel)
