@@ -31,8 +31,13 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | indigo | 5945d68 | Shared #284B80 cotton dye with neutral brightness at 55. Removed the caption overlay. Inspected hero, warp and macro weave. 50 tests passed. | DBg9w1vX |
 | indigo-baseline | b69a04d | Approved deep indigo before weaving choreography. | DBg9w1vX |
 | choreography | 03b5438 | Travelling shed tension, shared cloth curvature and frontal camera approach. 54 tests passed. | BA0YEbe9 |
+| choreography-baseline | ac2a3a6 | Saved before introducing the geometric pattern. | BA0YEbe9 |
+| textile | e58000b | Indigo diamonds formed by individual crossings with eight-end satin binding. 57 tests passed. | BuzBBD_X |
+| tempo | ed70836 | Same textile with 55% less weaving scroll and a 2× frontal approach. 60 tests passed. | DrsF6tSN |
 
-The viewer pairs .lab-versions/indigo and .lab-versions/choreography on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+The viewer pairs .lab-versions/textile and .lab-versions/tempo on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+
+Tempo keeps alignment at 1.3 viewport heights and reduces weaving from 6.5 to 2.925. The distance multiplier defaults to 1. The panel previews the curve from src/tempo.ts with initial speed 0.2, exponent 2.4 and a smooth stop over the final 2%. Camera tracking follows the active edge as zoom increases from 1× to 2×. The tighter crop excludes some outer borders. Use the linear toggle to compare timing independently of framing.
 
 Choreography defaults are saved in src/choreography.ts. The active shed lifts by up to 0.28 diameters around the weft tip with a nominal five-end radius. A shared depth displacement begins at 15% and reaches up to 6% of the short dimension. Frontal magnification runs from 1× to 1.25× relative to the aligned warp. All three effects can be disabled separately and are off for reduced motion. Tests include mirrored tension, forward and reverse buffers and active row visibility at 1,001 progress points on three layouts. Browser checks included the front and top cameras and a 390×844 viewport.
 
