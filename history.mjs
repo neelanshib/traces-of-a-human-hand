@@ -13,9 +13,11 @@ const versions = [
  ['v3','Indigo & ivory','1.4 px · supported spans · refined fibres'],
  ['v4','Cotton curtain','3.6 px · textured plies · deeper side clusters'],
  ['materials','3D material study','Separate experiment · switch 12 ↔ 168 yarns'],
+ ['density','Cotton density','9 px cotton · 48 to 96 yarns'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
+pages.set('/density/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/density/dist/THREE-LICENSE.txt')])
 for(const [id] of versions){
  const root=join('.lab-versions',id,'dist')
  const html=readFileSync(join(root,'index.html'),'utf8')
@@ -40,7 +42,7 @@ select{flex:1;min-width:0}small{padding:3px 15px 13px;color:#c4bdb1}iframe{flex:
 </style><main></main>
 <script>
 const versions=${JSON.stringify(versions)}
-for(const [i,initial] of ['v4','materials'].entries()){
+for(const [i,initial] of ['materials','density'].entries()){
  const panel=document.createElement('section')
  panel.innerHTML='<header><select aria-label="Version '+(i+1)+'">${options}</select><a target="_blank" rel="noopener">Open ↗</a></header><small></small><iframe></iframe>'
  document.querySelector('main').append(panel)

@@ -16,8 +16,10 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | v4 | 5f3a0c9 | Reference-guided curtain, shaded cotton plies, live layout controls and three visual presets. | BbBQLwvr |
 | v4-baseline | d5145b1 | Unchanged V4 source before the isolated rendering study. | BbBQLwvr |
 | materials | a744a2a | Isolated WebGL 2 comparison of matte tubes, twisted plies and cotton fibres. See MATERIALS.md in the experiment worktree. 13 tests passed. | ucxk8KGO |
+| materials-baseline | f93478a | Unchanged 12/168 material checkpoint before the density study. | ucxk8KGO |
+| density | 7daece9 | 72 yarns by default, five 9 px presets, full sample mesh detail. 18 tests passed. See .lab-versions/density/DENSITY.md for timings and warp gaps. | IQG8MarZ |
 
-The material study lives in .lab-versions/materials on experiment/materials. Use npm ci in that worktree before rebuilding. The viewer pairs V4 and the study. Switch the sample to 168 yarns for the full curtain. No material approach is integrated into V4.
+The viewer pairs .lab-versions/materials on experiment/materials with .lab-versions/density on experiment/cotton-density. Use npm ci in each worktree before rebuilding. Both are independent of V4. Use Open to review full-width warp spacing.
 
 V4 preserves all 168 default IDs, dyes, weights, tones, opacity values, timing offsets, grain samples and warp columns from V3. The default Medium preset uses 3.6 px nominal thickness and 0.8 detail. Upper depth is 37, side depth 97, space 46, density 65 and indigo brightness 62. The two depth controls scale the main arcs and hanging bundles. Density adjusts gathering independently of count. The original motion settings are unchanged.
 
