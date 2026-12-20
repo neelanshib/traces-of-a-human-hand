@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { defaults, presets, type Settings } from "./config";
+import { defaults, presets, visuals, type Settings } from "./config";
 import { clock, create, step } from "./physics";
 import { disturb, type Position } from "./pointer";
 import { draw } from "./render";
 import "./style.css";
+import { compose } from "./geometry";
 import { arrange } from "./transform";
 const bench =
   Number(new URLSearchParams(location.search).get("bench")) === 320
@@ -14,11 +15,16 @@ const bench =
       : 0;
 
 const sliders: Record<keyof Settings, [string, number, number, number]> = {
+  thickness: ["Yarn thickness (px)", 0.5, 6, 0.1],
+  detail: ["Material detail", 0, 1, 0.05],
+  length: ["Average length (%)", 40, 130, 1],
+  upper: ["Upper cluster depth", 15, 60, 1],
+  side: ["Side cluster depth", 45, 120, 1],
+  space: ["Central space (%)", 20, 80, 1],
+  brightness: ["Indigo brightness", 0, 100, 1],
+  density: ["Thread density", 0, 100, 1],
   count: ["Thread count", 1, 360, 1],
-  length: ["Length (% height)", 20, 100, 1],
   variation: ["Length variation (%)", 0, 45, 1],
-  detail:["Fibre detail",0,1,.05],
-  thickness: ["Thickness (px)", 0.5, 5, 0.1],
   segments: ["Segments", 10, 80, 1],
   curvature: ["Resting curvature", 0, 2, 0.05],
   gravity: ["Gravity", 0, 2200, 10],
@@ -41,10 +47,28 @@ function Lab() {
   const [version, reset] = useState(0);
   const [progress, slide] = useState(0),
     [track, highlight] = useState(0);
-  const [legacy,compare]=useState(false)
-  const state = useRef({ c, paused, dots, ring, legacy, progress, track, dirty: true });
+  const [legacy, compare] = useState(false);
+  const state = useRef({
+    c,
+    paused,
+    dots,
+    ring,
+    legacy,
+    progress,
+    track,
+    dirty: true,
+  });
   useEffect(() => {
-    state.current = { c, paused, dots, ring, legacy, progress, track, dirty: true };
+    state.current = {
+      c,
+      paused,
+      dots,
+      ring,
+      legacy,
+      progress,
+      track,
+      dirty: true,
+    };
   }, [c, paused, dots, ring, legacy, progress, track]);
   useEffect(() => {
     const el = canvas.current!,
@@ -54,6 +78,7 @@ function Lab() {
       last = performance.now();
     const advance = clock();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let layout = "";
     let previous = -1,
       samples: number[] = [];
     let started = 0;
@@ -102,6 +127,15 @@ function Lab() {
             "x" +
             innerHeight;
       }
+      if (s.dirty) {
+        const { length, upper, side, space, density, variation } = s.c;
+        const key = [length, upper, side, space, density, variation].join();
+        if (key !== layout) {
+          compose(world, innerWidth, innerHeight, s.c);
+          layout = key;
+          previous = -1;
+        }
+      }
       if (previous !== value) {
         arrange(world, value);
         previous = value;
@@ -113,7 +147,15 @@ function Lab() {
       }
       last = now;
       if (s.dirty)
-        draw(ctx, world, s.c, s.dots, s.ring ? cursor : undefined, s.track,s.legacy);
+        draw(
+          ctx,
+          world,
+          s.c,
+          s.dots,
+          s.ring ? cursor : undefined,
+          s.track,
+          s.legacy,
+        );
       s.dirty = false;
       frame = requestAnimationFrame(loop);
     }
@@ -126,7 +168,7 @@ function Lab() {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
-  }, [version, c.count, c.length, c.variation, c.segments, c.curvature]);
+  }, [version, c.count, c.segments, c.curvature]);
   return (
     <>
       <canvas ref={canvas} aria-label="Suspended threads" />
@@ -146,7 +188,33 @@ function Lab() {
       <details>
         <summary>Controls</summary>
         <section>
-          <label>Previous material<input type="checkbox" checked={legacy} onChange={e=>compare(e.target.checked)}/></label>
+          <select
+            aria-label="Visual preset"
+            value={
+              Object.entries(visuals).find(
+                ([, v]) => v.thickness === c.thickness && v.detail === c.detail,
+              )?.[0] ?? ""
+            }
+            onChange={(e) => {
+              set({ ...c, ...visuals[e.target.value as keyof typeof visuals] });
+              compare(false);
+            }}
+          >
+            <option value="" disabled>
+              Custom appearance
+            </option>
+            {Object.keys(visuals).map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          <label>
+            Previous material
+            <input
+              type="checkbox"
+              checked={legacy}
+              onChange={(e) => compare(e.target.checked)}
+            />
+          </label>
           <label>
             Highlight thread
             <input
@@ -171,14 +239,19 @@ function Lab() {
           <select
             aria-label="Movement preset"
             value={
-              Object.keys(presets).find(
-                (k) => presets[k as keyof typeof presets] === c,
-              ) ?? ""
+              Object.entries(presets).find(
+                ([, v]) =>
+                  v.gravity === c.gravity &&
+                  v.bend === c.bend &&
+                  v.stiffness === c.stiffness &&
+                  v.damping === c.damping &&
+                  v.strength === c.strength,
+              )?.[0] ?? ""
             }
             onChange={(e) => {
-              set(presets[e.target.value as keyof typeof presets]);
-              highlight(Math.min(track, defaults.count));
-              reset(version + 1);
+              const { gravity, bend, stiffness, damping, strength } =
+                presets[e.target.value as keyof typeof presets];
+              set({ ...c, gravity, bend, stiffness, damping, strength });
             }}
           >
             <option value="" disabled>
@@ -198,7 +271,8 @@ function Lab() {
                 set(defaults);
                 slide(0);
                 highlight(0);
-                compare(false);showDots(false);
+                compare(false);
+                showDots(false);
                 showRing(false);
                 pause(false);
                 reset(version + 1);

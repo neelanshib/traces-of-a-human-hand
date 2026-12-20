@@ -155,3 +155,57 @@ test("touch while opening and closing preserves current segment lengths", () => 
   for (let i = 0; i < 360; i++) step(w, c);
   assert.deepEqual(w, create(844, 390, c));
 });
+
+import { compose } from "../src/geometry.ts";
+import { visuals } from "../src/config.ts";
+test("live composition edits preserve particles, velocity and warp columns", () => {
+  const w = create(1440, 900, c);
+  const initial = structuredClone(w);
+  const refs = w.map((r) => r.points.slice());
+  sweep(w, c);
+  step(w, c);
+  const speeds = w.map((r) => r.points.map((a) => a.v));
+  assert.ok(speeds.some((row) => row.some((v) => v !== 0)));
+  for (const key of ["length", "space", "upper", "side", "density"]) {
+    compose(w, 1440, 900, { ...c, [key]: c[key] - 10 });
+    assert.ok(
+      w.some((r, i) =>
+        r.points.some(
+          (a, j) =>
+            a.looseX !== initial[i].points[j].looseX ||
+            a.looseY !== initial[i].points[j].looseY,
+        ),
+      ),
+    );
+    for (const t of [0, 0.25, 0.5, 0.75, 1, 0]) {
+      arrange(w, t);
+      w.forEach((r, i) => {
+        assert.equal(r.dye, initial[i].dye);
+        assert.equal(r.warpX, initial[i].warpX);
+        r.points.forEach((a, j) => {
+          assert.equal(a, refs[i][j]);
+          assert.equal(a.v, speeds[i][j]);
+          assert.ok(Number.isFinite(a.x + a.y));
+          if (t === 1) assert.equal(a.rest, r.warpX);
+        });
+      });
+    }
+  }
+});
+test("visual presets leave both supports and the solver intact", () => {
+  const original = create(1280, 720, c);
+  for (const preset of Object.values(visuals))
+    assert.deepEqual(create(1280, 720, { ...c, ...preset }), original);
+  const w = structuredClone(original);
+  sweep(w, c);
+  for (let i = 0; i < 360; i++) {
+    step(w, c);
+    for (const r of w)
+      if (r.suspended) {
+        const end = r.points.at(-1);
+        assert.equal(end.x, end.rest);
+        assert.equal(end.y, end.restY);
+      }
+  }
+  assert.deepEqual(w, original);
+});
