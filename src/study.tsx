@@ -174,6 +174,7 @@ function Lab() {
     [grain, noise] = useState(4);
   const [timing, setTiming] = useState(tempo);
   const go = (v: number) => {
+    scrub(null);
     slide(v);
     window.scrollTo(
       0,
@@ -186,7 +187,9 @@ function Lab() {
   };
   useEffect(() => {
     let size = innerWidth + ":" + innerHeight;
+    let priorY=scrollY;
     function scroll() {
+      if(scrollY!==priorY)scrub(null); priorY=scrollY;
       if (size !== innerWidth + ":" + innerHeight) return;
       slide(
         positionAt(
@@ -278,7 +281,26 @@ function Lab() {
   const pointer = useRef<HTMLDivElement>(null);
   const [feel, setFeel] = useState(handling),
     [enabled, enable] = useState(true);
-  const aligned = Math.abs(position - 100) < 0.1 ? 100 : position;
+  const resolution = useRef<HTMLDivElement>(null);
+  const [probe, setProbe] = useState({
+    lock: false,
+    material: false,
+    full: false,
+    light: false,
+    entry: false,
+  });
+  const frozen = useRef(s);
+  const frozenMode = useRef(mode);
+  const [exact, scrub] = useState<number | null>(null);
+  const diagnostic = clean ? null : exact;
+  const aligned =
+    diagnostic !== null
+      ? diagnostic < 0
+        ? 100 + diagnostic
+        : 100 + 5 * diagnostic
+      : Math.abs(position - 100) < 0.1
+        ? 100
+        : position;
   const progress = Math.min(100, aligned),
     weaving = Math.max(0, (aligned - 100) / 5);
   React.useLayoutEffect(() => {
@@ -302,6 +324,7 @@ function Lab() {
     [preview, showPreview] = useState(false);
   const draftCanvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({
+    probe,
     motif,
     ivory,
     flat,
@@ -336,6 +359,7 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      probe,
       motif,
       ivory,
       flat,
@@ -583,6 +607,24 @@ function Lab() {
           indigo: a.indigo,
           ivory: a.ivory,
           ...s,
+          ...(!a.clean && a.probe.light
+            ? {
+                ambient: frozen.current.ambient,
+                power: frozen.current.power,
+                direction: frozen.current.direction,
+              }
+            : {}),
+          ...(!a.clean && a.probe.material
+            ? {
+                detail: frozen.current.detail,
+                roughness: frozen.current.roughness,
+                density: frozen.current.density,
+                fuzz: frozen.current.fuzz,
+                shadow: frozen.current.shadow,
+                twist: frozen.current.twist,
+                plies: frozen.current.plies,
+              }
+            : {}),
           zoom,
           final: a.cam.finalPx / (s.diameter * a.cam.endZoom),
         };
@@ -649,7 +691,7 @@ function Lab() {
         }
         const stage =
           t === 1 &&
-          (q > 0 || (!a.clean && a.camera !== "Front")) &&
+          (q > 0 || (!a.clean && (a.probe.entry || a.camera !== "Front"))) &&
           (iteration < 0 || testingCloth) &&
           textile
             ? {
@@ -667,10 +709,11 @@ function Lab() {
             : undefined;
         view.draw(
           lens,
-          a.mode,
+          !a.clean && a.probe.material ? frozenMode.current : a.mode,
           a.clean ? 0 : a.track,
           !a.clean && a.depth,
           stage,
+          a.clean ? undefined : { ...a.probe, info: resolution.current },
         );
         if (report.current) {
           const b = stage && beat(q, stage.draft, a.settings);
@@ -1106,6 +1149,102 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Transition diagnostics</h3>
+            <div ref={resolution} />
+            <label>
+              Boundary{" "}
+              {(
+                diagnostic ?? (progress < 100 ? progress - 100 : weaving)
+              ).toFixed(2)}
+              %
+              <input
+                aria-label="Boundary"
+                type="range"
+                min="-1"
+                max="5"
+                step=".01"
+                value={
+                  diagnostic ??
+                  Math.min(
+                    5,
+                    Math.max(-1, progress < 100 ? progress - 100 : weaving),
+                  )
+                }
+                onChange={(e) => scrub(+e.target.value)}
+              />
+            </label>
+            <div>
+              {[0, 0.1, 0.5, 1, 2, 5].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    setProbe({ ...probe, entry: true });
+                    scrub(v);
+                  }}
+                >
+                  {v}%
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  setProbe({ ...probe, entry: false });
+                  scrub(0);
+                }}
+              >
+                Aligned
+              </button>
+              <button onClick={() => scrub(null)}>Follow scroll</button>
+            </div>
+            {(
+              [
+                ["lock", "Lock geometry detail (distance)"],
+                ["material", "Lock material detail"],
+                ["full", "Disable geometry simplification"],
+                ["light", "Freeze lighting"],
+                ["entry", "Weaving at zero"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <input
+                  type="checkbox"
+                  checked={probe[k]}
+                  onChange={(e) => {
+                    if (e.target.checked && k === "material") {
+                      frozenMode.current = mode;
+                      const { ambient, power, direction } = frozen.current;
+                      frozen.current = { ...s, ambient, power, direction };
+                    }
+                    if (e.target.checked && k === "light")
+                      frozen.current = {
+                        ...frozen.current,
+                        ambient: s.ambient,
+                        power: s.power,
+                        direction: s.direction,
+                      };
+                    setProbe({ ...probe, [k]: e.target.checked });
+                  }}
+                />
+              </label>
+            ))}
+            {(
+              [
+                ["zoom", "Disable camera animation"],
+                ["curve", "Disable curvature"],
+                ["wave", "Disable travelling tension"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input
+                  type="checkbox"
+                  checked={!effects[key]}
+                  onChange={(e) =>
+                    setEffects({ ...effects, [key]: !e.target.checked })
+                  }
+                />
+              </label>
+            ))}
             <h3>Scroll and weaving speed</h3>
             <label>
               Accelerated weaving

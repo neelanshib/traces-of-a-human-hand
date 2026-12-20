@@ -19,6 +19,7 @@ export function cloth(world: World, layers: Layers) {
   let tex: T.DataTexture | undefined,
     order: number[] = [],
     last: Draft | undefined;
+  let column: number[] = [];
   const dye = new T.Color();
   function update(stage: Stage, s: Parameters & DyeOverride, width: number) {
     const { draft: d, settings: o } = stage,
@@ -30,6 +31,7 @@ export function cloth(world: World, layers: Layers) {
       order = world
         .map((_, i) => i)
         .sort((a, b) => world[a].warpX - world[b].warpX);
+      order.forEach((id, i) => (column[id] = i));
       tex?.dispose();
       tex = new T.DataTexture(
         new Float32Array(stride * (world.length + d.rows.length) * 4),
@@ -78,7 +80,7 @@ export function cloth(world: World, layers: Layers) {
       data[q++] = dye.r;
       data[q++] = dye.g;
       data[q++] = dye.b;
-      data[q++] = r ? d.columns : d.rows.length;
+      data[q++] = r ? d.columns : -1 - id;
     }
     for (let col = 0; col < d.columns; col++) {
       const size = layers[order[col]].projected;
@@ -117,7 +119,14 @@ export function cloth(world: World, layers: Layers) {
       }
     }
     tex!.needsUpdate = true;
-    return { texture: tex!, n, count, focus: d.rows[b.index].y };
+    return {
+      texture: tex!,
+      n,
+      count,
+      column,
+      active: b.index,
+      focus: d.rows[b.index].y,
+    };
   }
   return { update, dispose: () => tex?.dispose() };
 }

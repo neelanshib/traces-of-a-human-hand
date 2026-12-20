@@ -1,3 +1,4 @@
+import { seamAt } from "./seam.ts";
 import { framing } from "./choreography";
 import { applyDye, type DyeOverride } from "./palette.ts";
 import { cloth, type Stage } from "./cloth";
@@ -8,7 +9,9 @@ import type { Layers, Parameters } from "./spatial";
 // Each row contains a yarn's projected centreline and cumulative rest length.
 // gl_InstanceID selects a row and a helical ply. Only the texture is streamed.
 const vertex = `
-uniform highp sampler2D paths;
+uniform highp sampler2D paths,alignedPaths;
+uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
+uniform int alignedN,alignedSteps;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 uniform vec4 roll;
@@ -22,20 +25,34 @@ const bend = `
  int row=gl_InstanceID/plies;
  vec4 spec=dataAt(row,1);
  float index=position.y*float(n);
+ bool tail=false;
  if(woven){
  float lengthInKnots=dataAt(row,2).w;
- index=min(index,lengthInKnots+1.);
+ if(spec.w==0.){
+   float ring=floor(position.y*seam.w+.5);
+   float start=max(0.,seam.x*seam.y+1.);
+   tail=ring>=start;
+   index=tail ? min(float(alignedSteps),seam.z+ring-start)/float(alignedSteps)*float(alignedN) : ring/seam.y;
+ }else{
+ index=min(floor(position.y*seam.w+.5)/seam.y,lengthInKnots+1.);
  if(spec.w!=0.){
  float cut=abs(spec.w)*(lengthInKnots+1.);
  index=spec.w>0.?min(index,cut):max(index,lengthInKnots+1.-cut);
  }
  }
- int i=min(n-1,int(index));
+ }
+ int i=min((tail?alignedN:n)-1,int(index));
  float t=index-float(i);
  vec4 a=path(row,i),b=path(row,i+1);
+ if(tail){
+   int id=int(-dataAt(row,2).w)-1;
+   a=texelFetch(alignedPaths,ivec2(i,id),0);
+   b=texelFetch(alignedPaths,ivec2(i+1,id),0);
+ }
  vec4 center=mix(a,b,t);
  vec2 dir=mix(b.xy-path(row,i-1).xy,path(row,i+2).xy-a.xy,t);
- if(woven){
+ if(tail)dir=vec2(0.,-1.);
+ if(woven&&!tail){
  center.z=mix(a.z,b.z,smoothstep(.17,.83,t));
  dir=spec.w==0.?vec2(0.,-1.):vec2(1.,0.);
  }
@@ -51,7 +68,7 @@ const bend = `
  float rough=1.+.009*detail*sin(center.w*.69+spec.y);
  vec3 yarnPosition=center.xyz+R*(arm*split+radial*(1.-split)*rough);
  vec3 objectNormal=radial;
- if(woven){
+ if(woven&&!tail){
  // Compress the cross section through the cloth thickness at contact.
  float pressure=smoothstep(0.,R*.75,max(abs(a.z),abs(b.z)));
  // Compact denser picks more, leaving the apparent width unchanged.
@@ -154,6 +171,10 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   let sheet: ReturnType<typeof grid> | undefined,
     stamp = "";
   const uniforms = {
+    alignedPaths: { value: paths },
+    alignedN: { value: n },
+    alignedSteps: { value: 240 },
+    seam: { value: new T.Vector4() },
     woven: { value: false },
     figured: { value: false },
     roll: { value: new T.Vector4() },
@@ -196,6 +217,16 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     vertexColors: true,
     depthWrite: false,
   });
+  strand.onBeforeCompile=(shader)=>{
+ Object.assign(shader.uniforms,{roll:uniforms.roll,field:uniforms.field,woven:uniforms.woven});
+ shader.vertexShader="uniform vec4 roll;uniform vec3 field;uniform bool woven;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+ vec3 transformed=position;
+ if(woven&&roll.x!=0.){
+ float x=(position.x-field.x)/field.y,y=-position.y/field.z;
+ float r=x-roll.w*(.38-.54*y);
+ transformed.z+=roll.x*(.85-.74*r*r+.12*x*y-.18*y*y)*smoothstep(0.,roll.z,roll.y+position.y);
+ }`);
+ };
   const coords = new T.BufferAttribute(
     new Float32Array(world.length * (3 * n + 12) * 36),
     3,
@@ -233,6 +264,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       track: number,
       depth: boolean,
       stage?: Stage,
+      diagnostics?: { full: boolean; lock: boolean; info: HTMLElement | null },
     ) {
       camera.zoom = s.zoom;
       // OrthographicCamera zooms about the frustum centre. Keep that X,
@@ -254,93 +286,47 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       uniforms.fuzziness.value = mode === 2 ? s.density / 55 : 0;
       material.roughness = s.roughness;
       uniforms.woven.value = !!stage;
-      if (stage) {
-        const {
-          texture,
-          n: knots,
-          count,
-          focus,
-        } = fabric.update(stage, s, width);
-        uniforms.figured.value = stage.draft.figured;
-        const diag = stage.camera !== "Front";
-        const f = framing(
-          stage.draft,
-          stage.settings,
-          stage.progress,
-          stage.motion,
-        );
-        uniforms.roll.value.set(f.height, f.edge, f.softness, f.asymmetry);
-        uniforms.field.value.set(
-          width / 2,
-          stage.draft.width / 2,
-          stage.draft.height,
-        );
-        if (!diag) {
-          camera.zoom = s.zoom * f.factor;
-          camera.position.y = height * (1 - 1 / camera.zoom) * 0.5 - f.top;
-          camera.updateProjectionMatrix();
-        }
-        const level = stage.settings.detail;
-        const quality = diag ? 8 : level === 2 ? 8 : 4;
-        const code = [knots, quality, level, diag].join();
-        if (code !== stamp) {
-          sheet?.dispose();
-          sheet = grid(
-            knots * quality,
-            diag ? 12 : level === 2 ? 5 : level === 0 ? 2 : 3,
-            diag,
-          );
-          stamp = code;
-        }
-        mesh.geometry = sheet!;
-        sheet!.instanceCount = count * plies;
-        uniforms.paths.value = texture;
-        uniforms.n.value = knots;
-        lines.visible = false;
-        let selected = camera;
-        if (diag) {
-          const factor =
-            stage.camera === "Macro" ? 12 : stage.camera === "Top" ? 5 : 2;
-          const w = width / (s.zoom * factor),
-            h = height / (s.zoom * factor);
-          selected = new T.OrthographicCamera(
-            -w / 2,
-            w / 2,
-            h / 2,
-            -h / 2,
-            0.1,
-            20000,
-          );
-          const at = new T.Vector3(width / 2, -focus, 0);
-          const angle =
-            stage.camera === "Top"
-              ? 1.48
-              : stage.camera === "Macro"
-                ? 0.37
-                : 0.88;
-          selected.position
-            .copy(at)
-            .add(
-              new T.Vector3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(
-                8000,
-              ),
-            );
-          selected.lookAt(at);
-        }
-        renderer.render(scene, selected);
-        return;
-      }
-      lines.visible = true;
-      uniforms.paths.value = paths;
-      uniforms.n.value = n;
+      const full =
+        diagnostics?.full ||
+        (s.zoom * s.diameter >= 7.2 && width >= 700 && !diagnostics?.lock);
+      const steps = full ? 384 : width < 700 ? 192 : 240,
+        sides = full ? 6 : 4;
+      const active = full ? geometry : distant;
+      uniforms.alignedSteps.value = steps;
+      const clothData = stage ? fabric.update(stage, s, width) : undefined;
+      const knotsData = clothData?.texture.image.data as
+        Float32Array | undefined;
+      const report = (rings: number, facets: number, total: number) => {
+        if (diagnostics?.info)
+          diagnostics.info.textContent =
+            world.length +
+            " warp + " +
+            (total - world.length) +
+            " weft | " +
+            plies +
+            " plies | " +
+            (full ? "Full" : "Distance") +
+            " LOD | " +
+            steps +
+            " x " +
+            sides +
+            " aligned | " +
+            (stage
+              ? "Local crossings " + rings + " x " + facets
+              : "Aligned paths") +
+            " | Instanced cotton + " +
+            v / 2 +
+            " fibre segments";
+      };
       let v = 0;
       for (let j = 0; j < world.length; j++) {
         const r = world[j],
           p = r.points,
           l = layers[j];
         if (
-          r.points.every((a) => a.x < width / 2 - half) ||
-          r.points.every((a) => a.x > width / 2 + half)
+          !stage &&
+          (r.points.every((a) => a.x < width / 2 - half) ||
+            r.points.every((a) => a.x > width / 2 + half))
         )
           continue;
         const z = l.z * 900;
@@ -374,15 +360,36 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               along = end ? 0 : dist * (0.5 + 0.4 * h);
             const x = a.x + tx * along,
               y = a.y + ty * along;
+            // Carry each loose fibre with its own warp into the shed.
+            let dx = 0,
+              dz = 0;
+            if (stage && clothData && knotsData) {
+              const knot = Math.max(
+                0,
+                Math.min(
+                  stage.draft.rows.length + 1,
+                  y / stage.draft.pitch + 0.5,
+                ),
+              );
+              const k = Math.floor(knot),
+                f = knot - k;
+              const at = 4 * (clothData.column[j] * (clothData.n + 3) + k);
+              dx =
+                knotsData[at] -
+                r.warpX +
+                f * (knotsData[at + 4] - knotsData[at]);
+              dz =
+                knotsData[at + 2] + f * (knotsData[at + 6] - knotsData[at + 2]);
+            }
             const point = (u: number, bend: number) => {
               const off =
                 side * d * (end ? 0.31 * Math.abs(h) : 0.35) +
                 bend * d * s.fuzz * h;
               coords.setXYZ(
                 v,
-                x + tx * u - ty * off,
+                x + tx * u - ty * off + dx,
                 -y - ty * u - tx * off,
-                z + d * 0.2,
+                z + d * 0.2 + dz,
               );
               colors.setXYZ(v++, color.r, color.g, color.b);
             };
@@ -409,10 +416,6 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         array[offset++] = color.b;
         array[offset++] = 1;
       }
-      const active =
-        s.zoom * s.diameter < 7.2 || width < 700 ? distant : geometry;
-      mesh.geometry = active;
-      active.instanceCount = submitted * plies;
       paths.needsUpdate = true;
       strand.opacity = 0.68 * s.detail * Math.min(1, (s.zoom * s.diameter) / 6);
       lint.setDrawRange(0, v);
@@ -422,6 +425,104 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       }
       coords.needsUpdate = true;
       colors.needsUpdate = true;
+
+      if (stage) {
+        const { texture, n: knots, count, focus } = clothData!;
+        uniforms.figured.value = stage.draft.figured;
+        const diag = stage.camera !== "Front";
+        const f = framing(
+          stage.draft,
+          stage.settings,
+          stage.progress,
+          stage.motion,
+        );
+        uniforms.roll.value.set(f.height, f.edge, f.softness, f.asymmetry);
+        uniforms.field.value.set(
+          width / 2,
+          stage.draft.width / 2,
+          stage.draft.height,
+        );
+        if (!diag) {
+          camera.zoom = s.zoom * f.factor;
+          camera.position.y = height * (1 - 1 / camera.zoom) * 0.5 - f.top;
+          camera.updateProjectionMatrix();
+        }
+        const level = stage.settings.detail;
+        const quality =
+          diag || diagnostics?.full
+            ? 8
+            : diagnostics?.lock
+              ? 4
+              : level === 2
+                ? 8
+                : level === 0
+                  ? 3
+                  : 4;
+        const facets = diag ? 12 : sides;
+        // Only refine the crossed picks and the six-row tension envelope.
+        // Remaining rings use the original path texture and original sampling.
+        const join = seamAt(
+          stage.draft,
+          clothData!.active,
+          steps,
+          stage.progress,
+        );
+        const rings = Math.max(
+          count > world.length ? (stage.draft.columns + 1) * quality : 0,
+          Math.max(0, join.last * quality + 1) + steps - join.first,
+        );
+        uniforms.seam.value.set(join.last, quality, join.first, rings);
+        const code = [rings, facets, diag].join();
+        if (code !== stamp) {
+          sheet?.dispose();
+          sheet = grid(rings, facets, diag);
+          stamp = code;
+        }
+        report(rings, facets, count);
+        mesh.geometry = sheet!;
+        sheet!.instanceCount = count * plies;
+        uniforms.paths.value = texture;
+        uniforms.n.value = knots;
+        lines.visible = mode === 2;
+        let selected = camera;
+        if (diag) {
+          const factor =
+            stage.camera === "Macro" ? 12 : stage.camera === "Top" ? 5 : 2;
+          const w = width / (s.zoom * factor),
+            h = height / (s.zoom * factor);
+          selected = new T.OrthographicCamera(
+            -w / 2,
+            w / 2,
+            h / 2,
+            -h / 2,
+            0.1,
+            20000,
+          );
+          const at = new T.Vector3(width / 2, -focus, 0);
+          const angle =
+            stage.camera === "Top"
+              ? 1.48
+              : stage.camera === "Macro"
+                ? 0.37
+                : 0.88;
+          selected.position
+            .copy(at)
+            .add(
+              new T.Vector3(0, Math.sin(angle), Math.cos(angle)).multiplyScalar(
+                8000,
+              ),
+            );
+          selected.lookAt(at);
+        }
+        renderer.render(scene, selected);
+        return;
+      }
+      lines.visible = mode === 2;
+      report(steps, sides, world.length);
+      mesh.geometry = active;
+      active.instanceCount = submitted * plies;
+      uniforms.paths.value = paths;
+      uniforms.n.value = n;
       renderer.render(scene, camera);
     },
   };
