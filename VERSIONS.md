@@ -25,8 +25,14 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | poster | 78ff1fa | Melodrama Medium and Satoshi Regular, charcoal paper, spatially sorted warp, seeded timing, adaptive ply mesh and mobile framing. 35 tests passed. | BG9txVIp |
 | poster-baseline | ee2262c | Approved poster checkpoint before tactile changes. | BG9txVIp |
 | tactile | 9668577 | Temporary spring displacement, segment picking, hover cursor, touch plucks and fixed supplied charcoal texture. 42 tests passed. | CvP2di0_ |
+| tactile-baseline | 40558be | Approved tactile checkpoint before Stage 03. | CvP2di0_ |
+| weave | 1469b83 | Repetition. Deterministic three-dimensional sheds, alternating picks and packing on the existing warp. 48 tests passed. | Crw9pL49 |
 
-The viewer pairs .lab-versions/poster and .lab-versions/tactile on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint.
+The viewer pairs .lab-versions/tactile and .lab-versions/weave on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+
+Stage 03 starts at full alignment and uses the same ordered warp positions. Separate weft rows alternate starting sides with ends beyond the frame. The initial draft uses plain weave with indigo test bands. Defaults in src/draft.ts use equal nominal diameters, pitch 1.13×, depth 1.04×, shed 0.22× and packing 0.23×. Phase weights are 14/60/14/12. The minimum pitch is 1.06× and the row limit is 600. Controls offer alternate drafts and inspection cameras. The rendering uses crossing knots and compressed cotton cross sections, without a general collision solver.
+
+Forward and reverse buffer tests cover 0, 10, 25, 50, 75 and 100 percent on four layouts. Browser sweeps at 1338×901 and 390×844 reached 223×160 and 130×299 ends by picks. Desktop measured 35.5–41.7 fps. The phone-sized desktop viewport measured 60.4 fps during development. These are local measurements.
 
 Tactile defaults are a 24 px ring, 6 px pick tolerance, 52 px maximum pull, elasticity 24, tension 1, release vibration 0.55, damping 12, neighbour influence 0.09 and scroll resistance 1. Scroll releases the active hold. Reduced motion disables handling. The tests cover segment selection, tap thresholds and repeated recovery at five warp positions. Touch hardware remains untested.
 
