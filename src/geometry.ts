@@ -1,3 +1,4 @@
+import {cotton} from "./palette.ts";
 import {warpSequence as draft} from './draft.ts'
 import type { Settings } from "./config.ts";
 
@@ -50,12 +51,10 @@ export function create(width: number, height: number, c: Settings) {
       indigo: draft[index % draft.length] === "B",
       dye:
         draft[index % draft.length] === "B"
-          ? tone < 0.38
-            ? "#304b68"
-            : "#446483"
+          ? cotton.indigo
           : tone < 0.38
-            ? "#C5B79F"
-            : "#DCD0B8",
+            ? cotton.shadedIvory
+            : cotton.ivory,
       origin:0,
       warpX,
       delay,

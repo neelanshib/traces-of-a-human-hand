@@ -238,28 +238,6 @@ body {
 .sequence:empty {
   display: none;
 }
-.gesture {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  margin: 0;
-  text-align: center;
-  padding: 0 14vw;
-  font:
-    500 clamp(40px, 6.3vw, 132px)/1 Melodrama,
-    serif;
-  letter-spacing: -0.018em;
-  color: #efe4d2;
-  text-wrap: balance;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 67% 43%,
-    #17130ff5 10%,
-    #17130fd9 46%,
-    transparent
-  );
-}
 @media (max-width: 760px) {
   .tools details[open] {
     bottom: 112px;

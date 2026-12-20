@@ -1,3 +1,4 @@
+import { cotton } from "./palette.ts";
 import { draft, loom, patterns, type Draft } from "./draft";
 import { beat } from "./weave";
 import { contact, nearest, handling, flexibility, isTap } from "./tactile";
@@ -239,6 +240,7 @@ function Lab() {
     meter = useRef<HTMLSpanElement>(null);
   const [c, set] = useState(start),
     [s, adjust] = useState(baselines);
+  const [indigo, setIndigo] = useState<string>(cotton.indigo);
   const [mode, choose] = useState(
     query.get("mode") === "A" ? 0 : query.get("mode") === "B" ? 1 : 2,
   );
@@ -279,6 +281,7 @@ function Lab() {
   const mobileMeter = useRef<HTMLSpanElement>(null);
   const report = useRef<HTMLDivElement>(null);
   const state = useRef({
+    indigo,
     position,
     weaving,
     settings,
@@ -307,6 +310,7 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      indigo,
       position,
       weaving,
       settings,
@@ -521,6 +525,7 @@ function Lab() {
       last = now;
       if (a.dirty) {
         const lens = {
+          indigo: a.indigo,
           ...s,
           zoom,
           final: a.cam.finalPx / (s.diameter * a.cam.endZoom),
@@ -876,21 +881,6 @@ function Lab() {
         </a>
       )}
       <div id="warp" />
-      {weaving > 0 &&
-        weaving < 20 &&
-        textOn &&
-        (clean || camera === "Front") && (
-          <h2
-            className="gesture"
-            style={{
-              opacity: simple
-                ? 1
-                : Math.min(1, weaving / 3, (20 - weaving) / 5),
-            }}
-          >
-            A thousand gestures give it form.
-          </h2>
-        )}
       <div ref={report} hidden={clean || !debug} className="sequence" />
       <div className="tools" hidden={clean}>
         <aside>
@@ -999,6 +989,7 @@ function Lab() {
                   reverse(false);
                   inspect(false);
                   setFeel(handling);
+                  setIndigo(cotton.indigo);
                   enable(true);
                   setPaper(paperDefaults);
                   tint("#302720");
@@ -1243,6 +1234,15 @@ function Lab() {
               <output>{grain}</output>
             </label>
             <h3>Diagnostics and material</h3>
+            <label>
+              Indigo colour
+              <input
+                type="color"
+                value={indigo}
+                onChange={(e) => setIndigo(e.target.value)}
+              />
+              <output style={{ width: "auto" }}>{indigo.toUpperCase()}</output>
+            </label>
             <label>
               Depth colours
               <input

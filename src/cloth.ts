@@ -1,3 +1,4 @@
+import { applyDye, cotton, type DyeOverride } from "./palette.ts";
 import * as T from "three";
 import type { World } from "./geometry";
 import type { Layers, Parameters } from "./spatial";
@@ -17,7 +18,7 @@ export function cloth(world: World, layers: Layers) {
     order: number[] = [],
     last: Draft | undefined;
   const dye = new T.Color();
-  function update(stage: Stage, s: Parameters, width: number) {
+  function update(stage: Stage, s: Parameters & DyeOverride, width: number) {
     const { draft: d, settings: o } = stage,
       b = beat(stage.progress, d, o);
     const n = Math.max(d.columns, d.rows.length) + 2,
@@ -52,8 +53,7 @@ export function cloth(world: World, layers: Layers) {
       const size = r ? r.diameter : layer.projected;
       const seed = r ? r.seed : layer.seed;
       const indigo = r ? r.indigo : world[id].indigo;
-      dye.set(r ? (indigo ? "#446483" : "#DCD0B8") : layer.colour);
-      if (indigo) dye.multiplyScalar(1 + s.blue * 0.035);
+      applyDye(dye, indigo, r ? cotton.ivory : layer.colour, s);
       if (stage.debug && stage.progress < 1 && k === b.index)
         dye.set("#f78346");
       const tip = r && k === b.index ? b.travel : 1;

@@ -1,3 +1,4 @@
+import { applyDye, type DyeOverride } from "./palette.ts";
 import { cloth, type Stage } from "./cloth";
 import * as T from "three";
 import type { World } from "./geometry";
@@ -196,7 +197,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       renderer.dispose();
     },
     draw(
-      s: Parameters,
+      s: Parameters & DyeOverride,
       mode: number,
       track: number,
       depth: boolean,
@@ -294,8 +295,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         )
           continue;
         const z = l.z * 900;
-        color.set(l.colour);
-        if (r.indigo) color.multiplyScalar(1 + s.blue * 0.035);
+        applyDye(color, r.indigo, l.colour, s);
         color.multiplyScalar(Math.max(0.32, 1 + l.z * 0.68));
         if (depth) color.setHSL(0.54 - l.z * 0.66, 0.62, 0.55);
         if (track)
