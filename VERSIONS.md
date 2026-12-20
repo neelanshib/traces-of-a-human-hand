@@ -29,8 +29,12 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | weave | 1469b83 | Repetition. Deterministic three-dimensional sheds, alternating picks and packing on the existing warp. 48 tests passed. | Crw9pL49 |
 | weave-baseline | a9030f2 | Stage 03 before the dye and typography changes. | Crw9pL49 |
 | indigo | 5945d68 | Shared #284B80 cotton dye with neutral brightness at 55. Removed the caption overlay. Inspected hero, warp and macro weave. 50 tests passed. | DBg9w1vX |
+| indigo-baseline | b69a04d | Approved deep indigo before weaving choreography. | DBg9w1vX |
+| choreography | 03b5438 | Travelling shed tension, shared cloth curvature and frontal camera approach. 54 tests passed. | BA0YEbe9 |
 
-The viewer pairs .lab-versions/weave and .lab-versions/indigo on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+The viewer pairs .lab-versions/indigo and .lab-versions/choreography on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+
+Choreography defaults are saved in src/choreography.ts. The active shed lifts by up to 0.28 diameters around the weft tip with a nominal five-end radius. A shared depth displacement begins at 15% and reaches up to 6% of the short dimension. Frontal magnification runs from 1× to 1.25× relative to the aligned warp. All three effects can be disabled separately and are off for reduced motion. Tests include mirrored tension, forward and reverse buffers and active row visibility at 1,001 progress points on three layouts. Browser checks included the front and top cameras and a 390×844 viewport.
 
 Stage 03 starts at full alignment and uses the same ordered warp positions. Separate weft rows alternate starting sides with ends beyond the frame. The initial draft uses plain weave with indigo test bands. Defaults in src/draft.ts use equal nominal diameters, pitch 1.13×, depth 1.04×, shed 0.22× and packing 0.23×. Phase weights are 14/60/14/12. The minimum pitch is 1.06× and the row limit is 600. Controls offer alternate drafts and inspection cameras. The rendering uses crossing knots and compressed cotton cross sections, without a general collision solver.
 
