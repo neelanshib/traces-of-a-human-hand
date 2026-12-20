@@ -15,6 +15,8 @@ const versions = [
  ['materials','3D material study','Separate experiment · switch 12 ↔ 168 yarns'],
  ['density','Cotton density','9 px cotton · 48 to 96 yarns'],
  ['hero','Hero composition','A / B / C to compare · H for controls'],
+ ['pullback','Warp pullback','72 visible yarns · variable warp density'],
+ ['poster','Exhibition poster','Individual timing · responsive cotton · H for controls'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -22,11 +24,17 @@ pages.set('/density/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions
 pages.set('/hero/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/hero/dist/THREE-LICENSE.txt')])
 for(const [id] of versions){
  const root=join('.lab-versions',id,'dist')
+ if(['pullback','poster'].includes(id)) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  const html=readFileSync(join(root,'index.html'),'utf8')
  pages.set('/'+id+'/', ['text/html',html.replaceAll('"/assets/', '"/'+id+'/assets/')])
  for(const asset of readdirSync(join(root,'assets'))){
+   if(/\.(woff2|ttf)$/.test(asset)){
+     pages.set('/'+id+'/assets/'+asset,['font/'+asset.split('.').pop(),readFileSync(join(root,'assets',asset))])
+     continue
+   }
    if(!/\.(css|js)$/.test(asset)) continue
-   pages.set('/'+id+'/assets/'+asset,[asset.endsWith('.js')?'text/javascript':'text/css',readFileSync(join(root,'assets',asset))])
+   const js=asset.endsWith('.js')
+   pages.set('/'+id+'/assets/'+asset,[js?'text/javascript':'text/css',js?readFileSync(join(root,'assets',asset)):readFileSync(join(root,'assets',asset),'utf8').replaceAll('/assets/','/'+id+'/assets/')])
  }
 }
 const options=versions.map(([id,name])=>`<option value="${id}">${id} · ${name}</option>`).join('')
@@ -44,7 +52,7 @@ select{flex:1;min-width:0}small{padding:3px 15px 13px;color:#c4bdb1}iframe{flex:
 </style><main></main>
 <script>
 const versions=${JSON.stringify(versions)}
-for(const [i,initial] of ['density','hero'].entries()){
+for(const [i,initial] of ['pullback','poster'].entries()){
  const panel=document.createElement('section')
  panel.innerHTML='<header><select aria-label="Version '+(i+1)+'">${options}</select><a target="_blank" rel="noopener">Open ↗</a></header><small></small><iframe></iframe>'
  document.querySelector('main').append(panel)
