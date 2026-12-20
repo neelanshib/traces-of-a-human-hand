@@ -23,7 +23,6 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | hero-baseline | d4efb0a | Approved hero preserved before camera work. Same rendering as hero. | CRHnEh2V |
 | pullback | 24ff1bb | 7.85 px cotton, 72 opening yarns, responsive pullback and 12/20/28% gap presets. Balanced at 1338 × 901 revealed 223 yarns at 6 px pitch. Browser sweep averaged 17.3 fps. | CifRjMkL |
 | poster | 78ff1fa | Melodrama Medium and Satoshi Regular, charcoal paper, spatially sorted warp, seeded timing, adaptive ply mesh and mobile framing. 35 tests passed. | BG9txVIp |
-
 | poster-baseline | ee2262c | Approved poster checkpoint before tactile changes. | BG9txVIp |
 | tactile | 9668577 | Temporary spring displacement, segment picking, hover cursor, touch plucks and fixed supplied charcoal texture. 42 tests passed. | CvP2di0_ |
 
