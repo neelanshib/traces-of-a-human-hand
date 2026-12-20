@@ -34,8 +34,14 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | choreography-baseline | ac2a3a6 | Saved before introducing the geometric pattern. | BA0YEbe9 |
 | textile | e58000b | Indigo diamonds formed by individual crossings with eight-end satin binding. 57 tests passed. | BuzBBD_X |
 | tempo | ed70836 | Same textile with 55% less weaving scroll and a 2× frontal approach. 60 tests passed. | DrsF6tSN |
+| continuity | add26dc | Keeps aligned warp samples and surface fibres below the local tension wave. 63 tests passed. | C352yfit |
+| lens | 5639221 | Within the Weave adds a registered detail camera and optional exploration. 74 tests passed. | CK9tlUvV |
 
-The viewer pairs .lab-versions/textile and .lab-versions/tempo on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+The viewer pairs .lab-versions/continuity and .lab-versions/lens on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
+
+Continuity fixes the abrupt change from four to three sides per distant ply and the loss of loose fibres. The first pick now keeps the original aligned samples below the six-row tension envelope. Transition diagnostics compare aligned, zero, 0.1, 0.5, 1, 2 and 5 percent with independent overrides. At 1280 × 720 the default view kept 330 warp ends and 55,338 surface fibre segments through these stops.
+
+Within the Weave uses completed rows to expand from 80% to 85%. A second orthographic camera renders nearby crossings with the same paths, curvature, dyes and lighting. Defaults in src/lens.ts include 3.5× local zoom, 500 ms expansion, 360 ms collapse, 400 ms touch hold and 100 vh exploration. Hover, hold and drag, or use M, arrows and Escape. Responsive browser checks and simulated touch tests passed. Physical touchscreen performance remains unverified.
 
 Tempo keeps alignment at 1.3 viewport heights and reduces weaving from 6.5 to 2.925. The distance multiplier defaults to 1. The panel previews the curve from src/tempo.ts with initial speed 0.2, exponent 2.4 and a smooth stop over the final 2%. Camera tracking follows the active edge as zoom increases from 1× to 2×. The tighter crop excludes some outer borders. Use the linear toggle to compare timing independently of framing.
 
