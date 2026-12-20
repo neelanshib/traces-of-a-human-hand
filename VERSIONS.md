@@ -24,7 +24,12 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | pullback | 24ff1bb | 7.85 px cotton, 72 opening yarns, responsive pullback and 12/20/28% gap presets. Balanced at 1338 × 901 revealed 223 yarns at 6 px pitch. Browser sweep averaged 17.3 fps. | CifRjMkL |
 | poster | 78ff1fa | Melodrama Medium and Satoshi Regular, charcoal paper, spatially sorted warp, seeded timing, adaptive ply mesh and mobile framing. 35 tests passed. | BG9txVIp |
 
-The viewer pairs .lab-versions/pullback and .lab-versions/poster on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint.
+| poster-baseline | ee2262c | Approved poster checkpoint before tactile changes. | BG9txVIp |
+| tactile | 9668577 | Temporary spring displacement, segment picking, hover cursor, touch plucks and fixed supplied charcoal texture. 42 tests passed. | CvP2di0_ |
+
+The viewer pairs .lab-versions/poster and .lab-versions/tactile on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint.
+
+Tactile defaults are a 24 px ring, 6 px pick tolerance, 52 px maximum pull, elasticity 24, tension 1, release vibration 0.55, damping 12, neighbour influence 0.09 and scroll resistance 1. Scroll releases the active hold. Reduced motion disables handling. The tests cover segment selection, tap thresholds and repeated recovery at five warp positions. Touch hardware remains untested.
 
 Poster defaults use 0–25% starts and 75–100% finishes. Camera and count respond to viewport width. At 390 px, 25 opening yarns expand to 130 with a nominal 2.5 px diameter. At 1338 px, 72 expand to 223 at 5 px. Both use a 20% nominal gap. Automatic counts round to whole ends. Manual counts override spacing. The gravity and interaction solver is unchanged.
 
