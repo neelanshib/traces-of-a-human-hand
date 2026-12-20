@@ -14,6 +14,10 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | v3 | 40b1096 | 1.4 px ivory and indigo, fibre detail 0.65, hanging tips and second support on sagging spans. | wteucGWd |
 | v3-baseline | dd0e281 | Pre-refinement checkpoint. Identical playground to V3, with history tooling. Use the V3 preview. | wteucGWd |
 | v4 | 5f3a0c9 | Reference-guided curtain, shaded cotton plies, live layout controls and three visual presets. | BbBQLwvr |
+| v4-baseline | d5145b1 | Unchanged V4 source before the isolated rendering study. | BbBQLwvr |
+| materials | a744a2a | Isolated WebGL 2 comparison of matte tubes, twisted plies and cotton fibres. See MATERIALS.md in the experiment worktree. 13 tests passed. | ucxk8KGO |
+
+The material study lives in .lab-versions/materials on experiment/materials. Use npm ci in that worktree before rebuilding. The viewer pairs V4 and the study. Switch the sample to 168 yarns for the full curtain. No material approach is integrated into V4.
 
 V4 preserves all 168 default IDs, dyes, weights, tones, opacity values, timing offsets, grain samples and warp columns from V3. The default Medium preset uses 3.6 px nominal thickness and 0.8 detail. Upper depth is 37, side depth 97, space 46, density 65 and indigo brightness 62. The two depth controls scale the main arcs and hanging bundles. Density adjusts gathering independently of count. The original motion settings are unchanged.
 
