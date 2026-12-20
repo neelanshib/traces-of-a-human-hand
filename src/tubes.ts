@@ -1,0 +1,261 @@
+import * as T from "three";
+import type { World } from "./geometry";
+import type { Layers, Parameters } from "./spatial";
+
+// Each row contains a yarn's projected centreline and cumulative rest length.
+// gl_InstanceID selects a row and a helical ply. Only the texture is streamed.
+const vertex = `
+uniform highp sampler2D paths;
+uniform float twist,detail;
+uniform int plies,n;
+varying vec3 dye;
+varying vec4 fibre;
+vec4 path(int row,int i){return texelFetch(paths,ivec2(clamp(i,0,n),row),0);}
+vec4 dataAt(int row,int i){return texelFetch(paths,ivec2(n+i,row),0);}
+`;
+const bend = `
+ int row=gl_InstanceID/plies;
+ float index=position.y*float(n);
+ int i=min(n-1,int(index));
+ float t=index-float(i);
+ vec4 a=path(row,i),b=path(row,i+1);
+ vec4 center=mix(a,b,t);
+ vec2 dir=mix(b.xy-path(row,i-1).xy,path(row,i+2).xy-a.xy,t);
+ vec3 axis=normalize(vec3(-dir.y,dir.x,0.)+vec3(.00001,0,0));
+ vec3 eye=vec3(0,0,1);
+ vec4 spec=dataAt(row,1);
+ dye=dataAt(row,2).rgb;
+ float phase=spec.y+center.w*spec.z*twist+6.2831853*float(gl_InstanceID%plies)/float(plies);
+ float angle=position.x;
+ vec3 radial=axis*cos(angle)+eye*sin(angle);
+ vec3 arm=axis*cos(phase)+eye*sin(phase);
+ float split=plies==1?0.:.37+float(plies)*.034;
+ float R=spec.x*.5;
+ float rough=1.+.009*detail*sin(center.w*.69+spec.y);
+ vec3 yarnPosition=center.xyz+R*(arm*split+radial*(1.-split)*rough);
+ vec3 objectNormal=radial;
+ fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
+`;
+const shade = `
+varying vec3 dye;
+varying vec4 fibre;
+uniform float shadowAmount,detail,fuzziness;
+float hashY(vec2 pos){return fract(sin(dot(pos,vec2(41.73,93.1)))*14237.31);}
+`;
+const surface = `
+ float cavity=1.-smoothstep(-.72,.36,fibre.w);
+ float fibers=fibre.y*12.-fibre.x*.67+fibre.z*1.7;
+ float strand=fibre.y*31.-fibre.x*.85+fibre.z*2.4;
+ float attenuation=1.-smoothstep(.4,3.2,fwidth(fibers));
+ float hair=sin(fibers+sin(fibre.x*.23))*attenuation
+   +sin(strand+sin(fibers*.5))*(1.-smoothstep(.5,3.,fwidth(strand)));
+ float fleck=hashY(floor(vec2(fibre.x*1.7,fibre.y*25.)))-.5;
+ diffuseColor.rgb=dye*(1.-shadowAmount*.65*cavity)*(1.+detail*(.06*fleck+fuzziness*(.13*hair+.21*fleck)));
+`;
+function grid(steps: number, sides: number) {
+  const g = new T.InstancedBufferGeometry();
+  const vertices = [],
+    indices = [];
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= sides; j++) {
+      vertices.push((j / sides) * Math.PI * 2, i / steps, 0);
+      if (i < steps && j < sides) {
+        const k = i * (sides + 1) + j,
+          m = k + sides + 1;
+        indices.push(k, k + 1, m, m, k + 1, m + 1);
+      }
+    }
+  g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  g.setIndex(indices);
+  return g;
+}
+
+export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+  });
+  const width = innerWidth,
+    height = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(width, height, false);
+  renderer.setClearColor(0x101010);
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(0, width, 0, -height, 1, 5000);
+  camera.position.z = 2200;
+  const key = new T.DirectionalLight(0xfff6eb),
+    fill = new T.AmbientLight(0xf4f7ff);
+  scene.add(key, fill);
+  const n = world[0].points.length - 1;
+  const array = new Float32Array((n + 3) * world.length * 4);
+  const paths = new T.DataTexture(
+    array,
+    n + 3,
+    world.length,
+    T.RGBAFormat,
+    T.FloatType,
+  );
+  const uniforms = {
+    paths: { value: paths },
+    twist: { value: 1 },
+    detail: { value: 1 },
+    plies: { value: 3 },
+    n: { value: n },
+    shadowAmount: { value: 0.5 },
+    fuzziness: { value: 1 },
+  };
+  const material = new T.MeshStandardMaterial({
+    roughness: 0.9,
+    metalness: 0,
+    side: T.DoubleSide,
+  });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader =
+      vertex +
+      shader.vertexShader
+        .replace("#include <beginnormal_vertex>", bend)
+        .replace("#include <begin_vertex>", "vec3 transformed=yarnPosition;");
+    shader.fragmentShader =
+      shade +
+      shader.fragmentShader.replace("#include <color_fragment>", surface);
+  };
+  const sample = world.length <= 24;
+  const geometry = grid(sample ? 384 : 176, sample ? 12 : 7);
+  const mesh = new T.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const lint = new T.BufferGeometry();
+  const strand = new T.LineBasicMaterial({
+    transparent: true,
+    opacity: 0.35,
+    vertexColors: true,
+    depthWrite: false,
+  });
+  const coords = new T.BufferAttribute(
+    new Float32Array(world.length * (3 * n + 12) * (sample ? 36 : 18)),
+    3,
+  ).setUsage(T.DynamicDrawUsage);
+  const colors = new T.BufferAttribute(
+    new Float32Array(coords.array.length),
+    3,
+  );
+  lint.setAttribute("position", coords);
+  lint.setAttribute("color", colors);
+  const lines = new T.LineSegments(lint, strand);
+  lines.frustumCulled = false;
+  scene.add(lines);
+  const color = new T.Color();
+  const gl = renderer.getContext();
+  const pixel = new Uint8Array(4);
+  return {
+    flush() {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+      paths.dispose();
+      lint.dispose();
+      strand.dispose();
+      renderer.dispose();
+    },
+    draw(s: Parameters, mode: number, track: number, depth: boolean) {
+      camera.zoom = s.zoom;
+      camera.position.set(
+        width * (1 - 1 / s.zoom) * 0.5,
+        -height * (1 - 1 / s.zoom) * 0.5,
+        2200,
+      );
+      camera.updateProjectionMatrix();
+      key.intensity = s.power;
+      fill.intensity = s.ambient;
+      const phi = (s.direction * Math.PI) / 180;
+      key.position.set(-Math.cos(phi), Math.sin(phi), 0.81);
+      const plies = mode === 0 ? 1 : s.plies;
+      geometry.instanceCount = world.length * plies;
+      uniforms.plies.value = plies;
+      uniforms.twist.value = s.twist;
+      uniforms.detail.value = s.detail;
+      uniforms.shadowAmount.value = s.shadow;
+      uniforms.fuzziness.value = mode === 2 ? s.density / 55 : 0;
+      material.roughness = s.roughness;
+      let v = 0;
+      for (let j = 0; j < world.length; j++) {
+        const r = world[j],
+          p = r.points,
+          l = layers[j];
+        const z = l.z * 900;
+        color.set(l.colour);
+        if (r.indigo) color.multiplyScalar(1 + s.blue * 0.035);
+        color.multiplyScalar(Math.max(0.32, 1 + l.z * 0.68));
+        if (depth) color.setHSL(0.54 - l.z * 0.66, 0.62, 0.55);
+        if (track)
+          track === r.id ? color.set("#ff7542") : color.multiplyScalar(0.19);
+        let offset = j * (n + 3) * 4,
+          arc = 0;
+        for (let i = 0; i <= n; i++) {
+          const a = p[i];
+          arc += a.size;
+          array[offset++] = a.x;
+          array[offset++] = -a.y;
+          array[offset++] = z;
+          array[offset++] = arc;
+          if (mode !== 2) continue;
+          const end = !r.suspended && i === n;
+          const density = end
+            ? Math.ceil(s.density * 0.12)
+            : Math.floor(s.density * 0.029 + (a.grain + 1) * 0.49);
+          const b = p[i + 1] ?? p[i - 1],
+            dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const tx = ((b.x - a.x) / dist) * (end ? -1 : 1),
+            ty = ((b.y - a.y) / dist) * (end ? -1 : 1);
+          for (let f = 0; f < density; f++) {
+            const h = Math.sin(l.seed + f * 213 + i * 9);
+            const side = h > 0 ? 1 : -1;
+            const d = l.projected,
+              along = end ? 0 : dist * (0.5 + 0.4 * h);
+            const x = a.x + tx * along,
+              y = a.y + ty * along;
+            const point = (u: number, bend: number) => {
+              const off =
+                side * d * (end ? 0.31 * Math.abs(h) : 0.35) +
+                bend * d * s.fuzz * h;
+              coords.setXYZ(
+                v,
+                x + tx * u - ty * off,
+                -y - ty * u - tx * off,
+                z + d * 0.2,
+              );
+              colors.setXYZ(v++, color.r, color.g, color.b);
+            };
+            const size = d * s.fuzz * (0.46 + Math.abs(h));
+            const steps = sample ? 6 : 3;
+            for (let k = 0; k < steps; k++) {
+              for (let j = k; j <= k + 1; j++) {
+                const t = j / steps;
+                point(size * t, end ? .29*t*t : t*(1-t)*1.15+.12*t);
+              }
+            }
+          }
+        }
+        array[offset++] = l.projected;
+        array[offset++] = l.seed;
+        array[offset++] =
+          (Math.PI * 2 * l.twist) / Math.max(8, l.physical * 4.2);
+        array[offset++] = 0;
+        array[offset++] = color.r;
+        array[offset++] = color.g;
+        array[offset++] = color.b;
+        array[offset++] = 1;
+      }
+      paths.needsUpdate = true;
+      strand.opacity = 0.68 * s.detail * Math.min(1, (s.zoom * s.diameter) / 6);
+      lint.setDrawRange(0, v);
+      coords.needsUpdate = true;
+      colors.needsUpdate = true;
+      renderer.render(scene, camera);
+    },
+  };
+}
