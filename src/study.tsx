@@ -1,3 +1,4 @@
+import { tempo, alignment, pace, positionAt, scrollAt } from "./tempo";
 import { chart, design, figured } from "./textile";
 import { choreography, framing as weaveFraming } from "./choreography";
 import { cotton } from "./palette.ts";
@@ -171,11 +172,16 @@ function Lab() {
   const [bg, back] = useState("#191613");
   const [air, lighting] = useState(52),
     [grain, noise] = useState(4);
+  const [timing, setTiming] = useState(tempo);
   const go = (v: number) => {
     slide(v);
     window.scrollTo(
       0,
-      ((document.documentElement.scrollHeight - innerHeight) * v) / 600,
+      scrollAt(
+        v,
+        innerHeight,
+        document.documentElement.scrollHeight - innerHeight,
+      ),
     );
   };
   useEffect(() => {
@@ -183,13 +189,10 @@ function Lab() {
     function scroll() {
       if (size !== innerWidth + ":" + innerHeight) return;
       slide(
-        Math.max(
-          0,
-          Math.min(
-            600,
-            (600 * scrollY) /
-              Math.max(1, document.documentElement.scrollHeight - innerHeight),
-          ),
+        positionAt(
+          scrollY,
+          innerHeight,
+          document.documentElement.scrollHeight - innerHeight,
         ),
       );
     }
@@ -278,6 +281,13 @@ function Lab() {
   const aligned = Math.abs(position - 100) < 0.1 ? 100 : position;
   const progress = Math.min(100, aligned),
     weaving = Math.max(0, (aligned - 100) / 5);
+  React.useLayoutEffect(() => {
+    document.body.style.setProperty(
+      "--weaving-distance",
+      timing.distance * timing.multiplier + "dvh",
+    );
+    if (position > 100) go(position);
+  }, [timing.distance, timing.multiplier]);
   const [settings, configure] = useState(loom),
     [preset, selectDraft] = useState<keyof typeof patterns>(figured),
     [right, reverse] = useState(false),
@@ -300,7 +310,7 @@ function Lab() {
     indigo,
     position,
     weaving,
-    settings,
+    settings: { ...settings, ...timing },
     preset: preset as keyof typeof patterns,
     right,
     debug,
@@ -334,7 +344,7 @@ function Lab() {
       indigo,
       position,
       weaving,
-      settings,
+      settings: { ...settings, ...timing },
       preset,
       right,
       debug,
@@ -938,7 +948,7 @@ function Lab() {
           onClick={(e) => {
             e.preventDefault();
             window.scrollTo({
-              top: (document.documentElement.scrollHeight - innerHeight) / 6,
+              top: innerHeight * alignment,
               behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
                 ? "instant"
                 : "smooth",
@@ -1060,6 +1070,7 @@ function Lab() {
                   setType(typeDefaults);
                   setMotion(motion);
                   configure(loom);
+                  setTiming(tempo);
                   setEffects(choreography);
                   selectDraft(figured);
                   setMotif(design);
@@ -1095,6 +1106,85 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Scroll and weaving speed</h3>
+            <label>
+              Accelerated weaving
+              <input
+                type="checkbox"
+                checked={!!settings.acceleration}
+                onChange={(e) =>
+                  configure({ ...settings, acceleration: +e.target.checked })
+                }
+              />
+            </label>
+            {fields(
+              {
+                distance: ["Weaving distance (vh)", 100, 800, 2.5],
+                multiplier: ["Scroll multiplier", 0.5, 2, 0.05],
+                initialSpeed: ["Initial speed", 0.05, 1, 0.01],
+                exponent: ["Acceleration exponent", 1, 4, 0.05],
+              },
+              timing,
+              setTiming,
+            )}
+            <svg
+              viewBox="0 0 300 90"
+              role="img"
+              aria-label="Scroll to woven rows progression curve"
+              style={{ width: "100%", background: "#191613", borderRadius: 6 }}
+            >
+              <path d="M5 85 L295 5" stroke="#73695d" strokeDasharray="4 4" />
+              <polyline
+                fill="none"
+                stroke="#DCD0B8"
+                strokeWidth="2"
+                points={Array.from({ length: 101 }, (_, i) => {
+                  const t = i / 100;
+                  return [
+                    5 + 290 * t,
+                    85 -
+                      80 *
+                        (t +
+                          settings.acceleration *
+                            (pace(t, timing.initialSpeed, timing.exponent) -
+                              t)),
+                  ].join(",");
+                }).join(" ")}
+              />
+              <circle
+                cx={5 + 2.9 * weaving}
+                cy={
+                  85 -
+                  80 *
+                    (weaving / 100 +
+                      settings.acceleration *
+                        (pace(
+                          weaving / 100,
+                          timing.initialSpeed,
+                          timing.exponent,
+                        ) -
+                          weaving / 100))
+                }
+                r="4"
+                fill="#DCD0B8"
+              />
+            </svg>
+            <p>
+              {((timing.distance * timing.multiplier) / 100).toFixed(3)}{" "}
+              viewport heights ·{" "}
+              {Math.round(
+                weaving +
+                  settings.acceleration *
+                    (100 *
+                      pace(
+                        weaving / 100,
+                        timing.initialSpeed,
+                        timing.exponent,
+                      ) -
+                      weaving),
+              )}
+              % woven
+            </p>
             <h3>Textile Pattern</h3>
             <label>
               Pattern preset
@@ -1299,7 +1389,7 @@ function Lab() {
                 insertion: ["Insertion weight", 10, 90, 1],
                 closing: ["Closing weight", 1, 40, 1],
                 packing: ["Packing weight", 1, 40, 1],
-                acceleration: ["Acceleration", 0, 1, 0.01],
+                acceleration: ["Acceleration blend", 0, 1, 0.01],
                 detail: ["Material detail", 0, 2, 1],
               },
               settings,
@@ -1370,7 +1460,9 @@ function Lab() {
             {fields(
               {
                 start: ["Starting zoom", 1, 1.12, 0.01],
-                end: ["Final zoom", 1, 1.4, 0.01],
+                end: ["Maximum zoom", 1, 2.4, 0.01],
+                focal: ["Vertical focal point", 0, 1, 0.01],
+                tracking: ["Boundary tracking", 0, 1, 0.01],
                 onset: ["Zoom onset", 0, 0.6, 0.01],
                 power: ["Progression curve", 0.7, 2, 0.01],
                 responsive: ["Portrait framing", 0, 1, 0.05],

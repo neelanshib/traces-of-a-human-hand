@@ -34,7 +34,7 @@ export const loom = {
   acceleration: 1,
   detail: 1,
 };
-export type Options = typeof loom;
+export type Options = typeof loom & {initialSpeed?:number,exponent?:number};
 export function draft(
   width: number,
   height: number,

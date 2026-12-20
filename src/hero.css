@@ -220,7 +220,7 @@ html {
 }
 
 body {
-  height: 880dvh;
+  height: calc(230dvh + var(--weaving-distance, 292.5dvh));
 }
 .picks {
   bottom: 62px;

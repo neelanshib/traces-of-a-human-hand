@@ -22,7 +22,15 @@ export const choreography = {
     power: 1.05,
     softness: 0.34,
   },
-  lens: { start: 1, end: 1.25, onset: 0.045, power: 1.12, responsive: 0.7 },
+  lens: {
+    start: 1,
+    end: 2,
+    onset: 0.08,
+    power: 1.34,
+    responsive: 0.7,
+    focal: 0.5,
+    tracking: 1,
+  },
 };
 export type Choreography = typeof choreography;
 function smooth(x: number) {
@@ -56,11 +64,11 @@ export function response(
   );
 }
 export function framing(d: Draft, o: Options, p: number, c?: Choreography) {
-  const edge = rhythm(p, d.rows.length, o.acceleration);
+  const edge = rhythm(p, d.rows.length, o.acceleration, o);
   const { surface: s, lens: l } = c ?? choreography;
   const short = Math.min(d.width, d.height);
   const softness = short * s.softness;
-  const rise = smooth((p - s.onset) / (1 - s.onset)) ** s.power;
+  const rise = smooth((edge - s.onset) / (1 - s.onset)) ** s.power;
   const height = c?.curve
     ? s.direction * Math.min(s.height / 100, 0.31 * s.softness) * short * rise
     : 0;
@@ -70,7 +78,15 @@ export function framing(d: Draft, o: Options, p: number, c?: Choreography) {
   // Keep the active row in view as the window contracts. Bias portrait framing
   // towards the unwoven side, returning to the bottom edge at completion.
   const portrait = smooth(1 - d.width / d.height);
-  const anchor = edge + edge * (1 - edge) * portrait * l.responsive;
+  // Anchor the visible band using continuous pick progress. Anticipate
+  // packing near the bottom so the last insertion remains in the window.
+  const tracked =
+    edge + (1 - edge) * smooth(edge) * (0.68 + 0.17 * portrait * l.responsive);
+  const bias = (l.focal - 0.5) * 4 * edge * (1 - edge);
+  const anchor = Math.max(
+    0,
+    Math.min(1, l.focal * (1 - l.tracking) + (tracked + bias) * l.tracking),
+  );
   const top = d.height * (1 - 1 / factor) * anchor;
   return {
     height,

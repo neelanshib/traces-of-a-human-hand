@@ -48,13 +48,13 @@ for (const [w, h, n] of [
         b = beat(t, d, loom);
       const row = (d.rows[b.index].y + b.shift - f.top) * f.factor;
       assert.ok(row >= 0 && row <= h);
-      assert.ok(f.factor >= last && f.factor - last < 0.001);
+      assert.ok(f.factor >= last && f.factor - last < 0.003);
       assert.ok(f.top >= 0 && f.top + h / f.factor <= h + 0.0001);
       if (t <= 0.15) assert.equal(f.height, 0);
       last = f.factor;
     }
-    assert.equal(last, 1.25);
-    assert.ok(Math.abs(framing(d, loom, 0.5, c).factor - 1.1) < 0.015);
+    assert.equal(last, 2);
+    assert.ok(Math.abs(framing(d, loom, 0.5, c).factor - 1.33) < 0.015);
     assert.equal(framing(d, loom, 1, { ...c, curve: false }).height, 0);
     assert.equal(framing(d, loom, 1, { ...c, zoom: false }).factor, 1);
     assert.equal(framing(d, loom, 1).height, 0);
