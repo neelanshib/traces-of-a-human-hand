@@ -74,13 +74,13 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha: true,
   });
   const width = innerWidth,
     height = innerHeight;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(width, height, false);
-  renderer.setClearColor(0x101010);
+  renderer.setClearColor(0x101010,0);
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(0, width, 0, -height, 1, 5000);
   camera.position.z = 2200;

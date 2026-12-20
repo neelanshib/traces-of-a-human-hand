@@ -40,7 +40,7 @@ button {
 select {
   width: 100%;
 }
-div:not(#root),
+section > div,
 label {
   display: flex;
   align-items: center;

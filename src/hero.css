@@ -1,0 +1,123 @@
+html {
+  scrollbar-width: none;
+}
+body {
+  height: 230dvh;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  touch-action: pan-y;
+}
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.hero {
+  position: fixed;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  color: #f2e8d6;
+  pointer-events: none;
+  width: max-content;
+}
+.hero h1 {
+  font:
+    normal min(8.6vw, 13.2dvh)/0.96 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.047em;
+  margin: 0;
+}
+.hero h1 em {
+  font-weight: 400;
+}
+.hero p {
+  margin: clamp(14px, 3.5dvh, 38px) auto 0;
+  font:
+    400 clamp(16px, 1.65vw, 29px)/1.4 Georgia,
+    serif;
+  color: #d1c5b3;
+  max-width: 54vw;
+}
+.cue {
+  position: fixed;
+  left: 50%;
+  bottom: 4dvh;
+  transform: translateX(-50%);
+  text-decoration: none;
+  color: #d9cfbe;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  font: 10px system-ui;
+  letter-spacing: 0.23em;
+  text-transform: uppercase;
+}
+.cue svg {
+  width: 15px;
+  height: 34px;
+}
+.tools[hidden] {
+  display: none;
+}
+.tools aside {
+  z-index: 2;
+}
+.tools details {
+  z-index: 3;
+}
+.tools .progress {
+  z-index: 2;
+}
+.tools section > select {
+  margin-bottom: 6px;
+}
+.tools input[type="color"] {
+  height: 26px;
+}
+#warp {
+  position: absolute;
+  bottom: 0;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .hero h1 {
+    font-size: 9.5vw;
+    line-height: 1;
+  }
+  .hero p {
+    font-size: clamp(15px, 3.7vw, 20px);
+    max-width: 53vw;
+    margin-top: 22px;
+    text-wrap: balance;
+  }
+}
+@media (max-height: 480px) {
+  .cue {
+    gap: 3px;
+  }
+  .cue svg {
+    height: 20px;
+  }
+  .hero p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .tools aside > *:not(:first-child):not(:nth-child(2)) {
+    display: none;
+  }
+  .tools details[open] {
+    max-height: calc(100dvh - 132px);
+  }
+}
+.measuring .hero,
+.measuring .cue {
+  visibility: hidden;
+}

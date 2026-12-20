@@ -6,7 +6,20 @@ import { disturb, type Position } from "./pointer";
 import { tubes } from "./tubes";
 import { initial, identify, projectLayers, type Parameters } from "./spatial";
 import "./style.css";
-import { compose } from "./geometry";
+import { frames, frameYarn, type Framing } from "./framing";
+import "./hero.css";
+const frameFields: Record<keyof Framing, [string, number, number, number]> = {
+  width: ["Clear width (%)", 40, 76, 1],
+  height: ["Clear height (%)", 24, 54, 1],
+  x: ["Focal X (%)", 43, 57, 1],
+  y: ["Focal Y (%)", 44, 60, 1],
+  upper: ["Upper cluster depth", 20, 55, 1],
+  loop: ["Max central sag (%)", 10, 36, 1],
+  left: ["Left density", 0, 100, 1],
+  right: ["Right density", 0, 100, 1],
+  asymmetry: ["Asymmetry", -100, 100, 1],
+};
+const names = Object.keys(frames) as (keyof typeof frames)[];
 import { arrange } from "./transform";
 const sliders: Record<keyof Settings, [string, number, number, number]> = {
   thickness: ["Yarn thickness (px)", 0.5, 6, 0.1],
@@ -65,6 +78,80 @@ const count = counts.includes(requested) ? requested : 72;
 const start = { ...defaults, count };
 const baselines = { ...initial, diameter: 9 };
 function Lab() {
+  const [f, frameSet] = useState(
+    frames[
+      names[query.get("frame") === "B" ? 1 : query.get("frame") === "C" ? 2 : 0]
+    ],
+  );
+  const [clean, hide] = useState(!query.has("edit"));
+  const [textOn, letter] = useState(true);
+  const [bg, back] = useState("#191715");
+  const [air, lighting] = useState(8),
+    [grain, noise] = useState(4);
+  const go = (v: number) => {
+    slide(v);
+    window.scrollTo(
+      0,
+      ((document.documentElement.scrollHeight - innerHeight) * v) / 100,
+    );
+  };
+  useEffect(() => {
+    function scroll() {
+      slide(
+        Math.max(
+          0,
+          Math.min(
+            100,
+            (100 * scrollY) /
+              Math.max(1, document.documentElement.scrollHeight - innerHeight),
+          ),
+        ),
+      );
+    }
+    function keys(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key.toLowerCase() === "h") hide((x) => !x);
+      if (e.key === "Escape") hide(true);
+      if (
+        ["a", "b", "c"].includes(e.key.toLowerCase()) &&
+        !(e.target instanceof HTMLSelectElement)
+      )
+        frameSet(frames[names["abc".indexOf(e.key.toLowerCase())]]);
+    }
+    let touch: PointerEvent | undefined;
+    function tap(e: PointerEvent) {
+      if (e.pointerType !== "touch") return;
+      if (
+        touch &&
+        e.timeStamp - touch.timeStamp < 340 &&
+        Math.hypot(touch.clientX - e.clientX, touch.clientY - e.clientY) < 30
+      ) {
+        hide((x) => !x);
+        touch = undefined;
+      } else touch = e;
+    }
+    function dbl(e: MouseEvent) {
+      if (
+        e.target instanceof HTMLCanvasElement &&
+        !matchMedia("(pointer: coarse)").matches
+      )
+        hide((x) => !x);
+    }
+    const canvas = ref.current!;
+    canvas.addEventListener("pointerup", tap);
+    scroll();
+    window.addEventListener("resize", scroll);
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("keydown", keys);
+    window.addEventListener("dblclick", dbl);
+    return () => {
+      canvas.removeEventListener("pointerup", tap);
+      window.removeEventListener("resize", scroll);
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("keydown", keys);
+      window.removeEventListener("dblclick", dbl);
+    };
+  }, []);
   const ref = useRef<HTMLCanvasElement>(null),
     overlay = useRef<HTMLCanvasElement>(null),
     readout = useRef<HTMLSpanElement>(null),
@@ -83,6 +170,7 @@ function Lab() {
     [depth, map] = useState(false);
   const [run, measure] = useState(0);
   const state = useRef({
+    f,
     c,
     s,
     progress,
@@ -97,6 +185,7 @@ function Lab() {
   });
   useEffect(() => {
     state.current = {
+      f,
       c,
       s,
       progress,
@@ -137,6 +226,7 @@ function Lab() {
       prev = -1;
       layout = "";
       iteration = -1;
+      document.body.classList.remove("measuring");
       meter.current!.textContent = "";
       state.current.dirty = true;
     }
@@ -164,6 +254,7 @@ function Lab() {
       let t = a.progress / 100;
       if (a.run !== bench) {
         bench = a.run;
+        document.body.classList.add("measuring");
         iteration = 0;
         started = performance.now();
         meter.current!.textContent = "Measuring…";
@@ -174,6 +265,7 @@ function Lab() {
       }
       if (a.dirty) {
         const key = [
+          ...Object.values(a.f),
           c.length,
           c.upper,
           c.side,
@@ -186,7 +278,13 @@ function Lab() {
         if (key !== layout) {
           layout = key;
           prev = -1;
-          compose(w, innerWidth, innerHeight, c);
+          frameYarn(
+            w,
+            innerWidth,
+            innerHeight,
+            { ...c, upper: a.f.upper },
+            a.f,
+          );
           w.forEach((r, i) => {
             const x = (i + 0.5) / w.length;
             r.warpX = innerWidth * (0.5 + (x - 0.5) * s.spacing);
@@ -216,7 +314,8 @@ function Lab() {
             "×" +
             innerHeight;
           meter.current!.textContent = msg;
-          document.title = msg;
+          document.title = "Traces of a Human Hand";
+          document.body.classList.remove("measuring");
           iteration = -1;
         }
         ctx.clearRect(0, 0, hud.width, hud.height);
@@ -275,7 +374,14 @@ function Lab() {
     return (Object.keys(spec) as K[]).map((k) => {
       const [name, min, max, step] = spec[k];
       if (
-        ["thickness", "brightness", "detail"].includes(k) &&
+        [
+          "thickness",
+          "brightness",
+          "detail",
+          "upper",
+          "space",
+          "density",
+        ].includes(k) &&
         Object.is(spec, sliders)
       )
         return null;
@@ -300,179 +406,290 @@ function Lab() {
   }
   return (
     <>
+      <div
+        className="atmosphere"
+        style={{
+          background: `radial-gradient(ellipse at ${f.x}% ${f.y}%,rgba(227,202,164,${air / 100}),transparent 66%),radial-gradient(ellipse at center, transparent 26%,rgba(0,0,0,.45)),${bg}`,
+        }}
+      >
+        <div className="grain" style={{ opacity: grain / 100 }} />
+      </div>
       <canvas ref={ref} aria-label="3D cotton yarn" />
       <canvas
         ref={overlay}
         style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
       />
-      <aside>
-        <select
-          aria-label="Material approach"
-          value={mode}
-          onChange={(e) => choose(+e.target.value)}
-        >
-          {["A · Matte tube", "B · Twisted plies", "C · Cotton fibres"].map(
-            (text, i) => (
-              <option key={text} value={i}>
-                {text}
-              </option>
-            ),
-          )}
-        </select>
-        <select
-          aria-label="Yarn count preset"
-          value={c.count}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            set({ ...c, count: n });
-            if (track > n) highlight(0);
+      {textOn && (
+        <main
+          className="hero"
+          style={{
+            top: f.y + "%",
+            left: f.x + "%",
+            opacity: Math.max(0, 1 - progress / 19),
           }}
         >
-          {!counts.includes(c.count) && (
-            <option value={c.count}>{c.count} yarns</option>
-          )}
-          {counts.map((n) => (
-            <option value={n} key={n}>
-              {n} yarns
+          <h1>
+            Traces of a<br />
+            Human <em>Hand</em>
+          </h1>
+          <p>Everything we touch carries something of us.</p>
+        </main>
+      )}
+      {progress < 9 && (
+        <a
+          className="cue"
+          href="#warp"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({
+              top: document.documentElement.scrollHeight,
+              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "instant"
+                : "smooth",
+            });
+          }}
+          style={{ opacity: 1 - progress / 9 }}
+        >
+          Scroll
+          <svg aria-hidden="true" viewBox="0 0 16 36">
+            <path
+              d="M8 0V34M2 28L8 34L14 28"
+              stroke="currentColor"
+              fill="none"
+            />
+          </svg>
+        </a>
+      )}
+      <div id="warp" />
+      <div className="tools" hidden={clean}>
+        <aside>
+          <select
+            aria-label="Composition preset"
+            value={names.find((n) => frames[n] === f) ?? ""}
+            onChange={(e) =>
+              frameSet(frames[e.target.value as keyof typeof frames])
+            }
+          >
+            <option value="" disabled>
+              Custom framing
             </option>
-          ))}
-        </select>
-        <button
-          aria-label="Zoom out"
-          onClick={() =>
-            adjust({
-              ...s,
-              zoom: Math.max(1, Math.round((s.zoom - 0.5) * 10) / 10),
-            })
-          }
-        >
-          −
-        </button>
-        <button
-          aria-label="Zoom in"
-          onClick={() =>
-            adjust({
-              ...s,
-              zoom: Math.min(5, Math.round((s.zoom + 0.5) * 10) / 10),
-            })
-          }
-        >
-          +
-        </button>
-        <span ref={readout} />
-        <span title="Centre-to-centre spacing at full warp">
-          {((innerWidth * s.spacing * s.zoom) / c.count).toFixed(1)} px pitch
-        </span>
-        <button onClick={() => measure(run + 1)}>Benchmark</button>
-        <span ref={meter} />
-      </aside>
-      <label className="progress">
-        Warp
-        <input
-          aria-label="Warp progress"
-          type="range"
-          min="0"
-          max="100"
-          value={progress}
-          onChange={(e) => slide(+e.target.value)}
-        />
-        <output>{progress}%</output>
-      </label>
-      <details>
-        <summary>Controls</summary>
-        <section>
-          <div>
-            <button onClick={() => pause(!paused)}>
-              {paused ? "Resume" : "Pause"}
-            </button>
-            <button onClick={() => reset(version + 1)}>Reset</button>
-            <button
-              onClick={() => {
-                set(start);
-                adjust(baselines);
-                slide(0);
-                choose(2);
-                pause(false);
-                highlight(0);
-                map(false);
-                showDots(false);
-                showRing(false);
-                reset(version + 1);
+            {names.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          <button onClick={() => hide(true)}>Hide controls · H</button>
+          <select
+            aria-label="Material approach"
+            value={mode}
+            onChange={(e) => choose(+e.target.value)}
+          >
+            {["A · Matte tube", "B · Twisted plies", "C · Cotton fibres"].map(
+              (text, i) => (
+                <option key={text} value={i}>
+                  {text}
+                </option>
+              ),
+            )}
+          </select>
+          <select
+            aria-label="Yarn count preset"
+            value={c.count}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              set({ ...c, count: n });
+              if (track > n) highlight(0);
+            }}
+          >
+            {!counts.includes(c.count) && (
+              <option value={c.count}>{c.count} yarns</option>
+            )}
+            {counts.map((n) => (
+              <option value={n} key={n}>
+                {n} yarns
+              </option>
+            ))}
+          </select>
+          <button
+            aria-label="Zoom out"
+            onClick={() =>
+              adjust({
+                ...s,
+                zoom: Math.max(1, Math.round((s.zoom - 0.5) * 10) / 10),
+              })
+            }
+          >
+            −
+          </button>
+          <button
+            aria-label="Zoom in"
+            onClick={() =>
+              adjust({
+                ...s,
+                zoom: Math.min(5, Math.round((s.zoom + 0.5) * 10) / 10),
+              })
+            }
+          >
+            +
+          </button>
+          <span ref={readout} />
+          <span title="Centre-to-centre spacing at full warp">
+            {((innerWidth * s.spacing * s.zoom) / c.count).toFixed(1)} px pitch
+          </span>
+          <button onClick={() => measure(run + 1)}>Benchmark</button>
+          <span ref={meter} />
+        </aside>
+        <label className="progress">
+          Warp
+          <input
+            aria-label="Warp progress"
+            type="range"
+            min="0"
+            max="100"
+            value={progress}
+            onChange={(e) => go(+e.target.value)}
+          />
+          <output>{Math.round(progress)}%</output>
+        </label>
+        <details>
+          <summary>Controls</summary>
+          <section>
+            <div>
+              <button onClick={() => pause(!paused)}>
+                {paused ? "Resume" : "Pause"}
+              </button>
+              <button onClick={() => reset(version + 1)}>Reset</button>
+              <button
+                onClick={() => {
+                  set(start);
+                  adjust(baselines);
+                  go(0);
+                  frameSet(frames[names[0]]);
+                  letter(true);
+                  back("#191715");
+                  lighting(8);
+                  noise(4);
+                  choose(2);
+                  pause(false);
+                  highlight(0);
+                  map(false);
+                  showDots(false);
+                  showRing(false);
+                  reset(version + 1);
+                }}
+              >
+                Restore defaults
+              </button>
+            </div>
+            <label>
+              Hero typography
+              <input
+                type="checkbox"
+                checked={textOn}
+                onChange={() => letter(!textOn)}
+              />
+            </label>
+            {fields(frameFields, f, frameSet)}
+            <label>
+              Charcoal
+              <input
+                type="color"
+                value={bg}
+                onChange={(e) => back(e.target.value)}
+              />
+            </label>
+            <label>
+              Illumination
+              <input
+                type="range"
+                min="0"
+                max="25"
+                value={air}
+                onChange={(e) => lighting(+e.target.value)}
+              />
+              <output>{air}</output>
+            </label>
+            <label>
+              Grain
+              <input
+                type="range"
+                min="0"
+                max="13"
+                value={grain}
+                onChange={(e) => noise(+e.target.value)}
+              />
+              <output>{grain}</output>
+            </label>
+            <label>
+              Depth colours
+              <input
+                type="checkbox"
+                checked={depth}
+                onChange={() => map(!depth)}
+              />
+            </label>
+            <label>
+              Highlight ID
+              <input
+                type="range"
+                min="0"
+                max={c.count}
+                value={track}
+                onChange={(e) => highlight(+e.target.value)}
+              />
+              <output>{track || "Off"}</output>
+            </label>
+            <label>
+              Particles
+              <input
+                type="checkbox"
+                checked={dots}
+                onChange={() => showDots(!dots)}
+              />
+            </label>
+            <label>
+              Interaction radius
+              <input
+                type="checkbox"
+                checked={ring}
+                onChange={() => showRing(!ring)}
+              />
+            </label>
+            <select
+              aria-label="Visual preset"
+              value=""
+              onChange={(e) => {
+                const v = visuals[e.target.value as keyof typeof visuals];
+                adjust({ ...s, diameter: v.thickness, detail: v.detail });
               }}
             >
-              Restore defaults
-            </button>
-          </div>
-          <label>
-            Depth colours
-            <input
-              type="checkbox"
-              checked={depth}
-              onChange={() => map(!depth)}
-            />
-          </label>
-          <label>
-            Highlight ID
-            <input
-              type="range"
-              min="0"
-              max={c.count}
-              value={track}
-              onChange={(e) => highlight(+e.target.value)}
-            />
-            <output>{track || "Off"}</output>
-          </label>
-          <label>
-            Particles
-            <input
-              type="checkbox"
-              checked={dots}
-              onChange={() => showDots(!dots)}
-            />
-          </label>
-          <label>
-            Interaction radius
-            <input
-              type="checkbox"
-              checked={ring}
-              onChange={() => showRing(!ring)}
-            />
-          </label>
-          <select
-            aria-label="Visual preset"
-            value=""
-            onChange={(e) => {
-              const v = visuals[e.target.value as keyof typeof visuals];
-              adjust({ ...s, diameter: v.thickness, detail: v.detail });
-            }}
-          >
-            <option value="" disabled>
-              Visual preset
-            </option>
-            {Object.keys(visuals).map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-          {fields(options, s, adjust)}
-          <select
-            aria-label="Movement preset"
-            value=""
-            onChange={(e) => {
-              const { gravity, bend, damping, stiffness, strength } =
-                presets[e.target.value as keyof typeof presets];
-              set({ ...c, gravity, bend, damping, stiffness, strength });
-            }}
-          >
-            <option value="" disabled>
-              Movement preset
-            </option>
-            {Object.keys(presets).map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-          {fields(sliders, c, set)}
-        </section>
-      </details>
+              <option value="" disabled>
+                Visual preset
+              </option>
+              {Object.keys(visuals).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            {fields(options, s, adjust)}
+            <select
+              aria-label="Movement preset"
+              value=""
+              onChange={(e) => {
+                const { gravity, bend, damping, stiffness, strength } =
+                  presets[e.target.value as keyof typeof presets];
+                set({ ...c, gravity, bend, damping, stiffness, strength });
+              }}
+            >
+              <option value="" disabled>
+                Movement preset
+              </option>
+              {Object.keys(presets).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            {fields(sliders, c, set)}
+          </section>
+        </details>
+      </div>
       <style>
         {
           "aside{position:fixed;left:12px;top:12px;right:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;pointer-events:none}aside>*{pointer-events:auto;background:#191919ed;flex:none}aside select{width:auto}aside span:not(:empty){border-radius:4px;padding:8px}details[open]{max-height:calc(100dvh - 155px)}"
