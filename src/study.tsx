@@ -1,3 +1,5 @@
+import { choices, extend, natural, spring, clamp } from "./drape";
+import { rhythm } from "./weave";
 import { lensDefaults, weaveEnd } from "./lens";
 import { explorer } from "./explore";
 import { tempo, alignment, pace, positionAt, scrollAt } from "./tempo";
@@ -175,6 +177,11 @@ function Lab() {
   const [air, lighting] = useState(52),
     [grain, noise] = useState(4);
   const [timing, setTiming] = useState(tempo);
+  const [cloth, changeCloth] = useState(natural);
+  const clothRef = useRef(cloth);
+  clothRef.current = cloth;
+  const stats = useRef<HTMLDivElement>(null);
+  const travelRef = useRef(0);
   const [glass, setGlass] = useState(lensDefaults);
   const glassRef = useRef(glass);
   glassRef.current = glass;
@@ -195,12 +202,6 @@ function Lab() {
     let size = innerWidth + ":" + innerHeight;
     let priorY = scrollY;
     function scroll() {
-      if (
-        glassRef.current.explore &&
-        glassRef.current.zoom !== 2 &&
-        scrollY >= scrollLimit()
-      )
-        state.current.dirty = true;
       if (scrollY !== priorY) scrub(null);
       priorY = scrollY;
       if (size !== innerWidth + ":" + innerHeight) return;
@@ -240,7 +241,13 @@ function Lab() {
     scroll();
     const retain = () => {
       size = innerWidth + ":" + innerHeight;
-      go(state.current.position);
+      if (state.current.position >= 600 && glassRef.current.explore)
+        window.scrollTo(
+          0,
+          scrollLimit() +
+            (travelRef.current * innerHeight * glassRef.current.distance) / 100,
+        );
+      else go(state.current.position);
     };
     window.addEventListener("resize", retain);
     window.addEventListener("scroll", scroll, { passive: true });
@@ -317,7 +324,13 @@ function Lab() {
         (glass.explore ? glass.distance : 0) +
         "dvh",
     );
-    if (position > 100) go(position);
+    if (position >= 600 && glass.explore)
+      window.scrollTo(
+        0,
+        scrollLimit() +
+          (travelRef.current * innerHeight * glass.distance) / 100,
+      );
+    else if (position > 100) go(position);
   }, [timing.distance, timing.multiplier, glass.distance, glass.explore]);
   const [settings, configure] = useState(loom),
     [preset, selectDraft] = useState<keyof typeof patterns>(figured),
@@ -409,6 +422,11 @@ function Lab() {
     let w: ReturnType<typeof create>,
       layers: ReturnType<typeof identify>,
       view: ReturnType<typeof tubes>;
+    const dynamics = spring();
+    let previousTravel = -1,
+      lastDelta = 0,
+      stamp = 0;
+    let extended: Draft | undefined;
     let textile: Draft | undefined,
       signature = "";
     let touchLayer: ReturnType<typeof contact>;
@@ -618,7 +636,46 @@ function Lab() {
       }
       if (touchLayer.tick((now - last) / 1000, a.feel, t)) a.dirty = true;
       last = now;
-      const changed = a.dirty;
+      const o = clothRef.current,
+        g = glassRef.current;
+      const travel =
+        g.explore && a.weaving >= 100
+          ? clamp(
+              (scrollY - scrollLimit()) /
+                Math.max(1, Math.round((innerHeight * g.distance) / 100)),
+            )
+          : 0;
+      travelRef.current = travel;
+      const completion = rhythm(
+        a.weaving / 100,
+        0,
+        a.settings.acceleration,
+        a.settings,
+      );
+      const delta = dynamics(
+        completion + travel,
+        (now - stamp) / 1000,
+        o,
+        a.simple || iteration >= 0,
+      );
+      const moving = travel !== previousTravel || delta !== lastDelta;
+      const changed = a.dirty || moving;
+      const dt = now - stamp;
+      stamp = now;
+      previousTravel = travel;
+      lastDelta = delta;
+      if (moving && !a.dirty) view.settle(travel, delta);
+      if (changed && stats.current)
+        stats.current.textContent =
+          (completion * 100).toFixed(1) +
+          "% woven | " +
+          (travel * 100).toFixed(1) +
+          "% travel | " +
+          Math.round(dt) +
+          " ms frame | " +
+          (delta * 100).toFixed(2) +
+          "% motion";
+
       if (a.dirty) {
         const lens = {
           indigo: a.indigo,
@@ -667,6 +724,9 @@ function Lab() {
             a.cam.endZoom,
             a.ivory,
             a.indigo,
+            o.extra,
+            o.repeats,
+            g.explore,
             a.settings.spacing,
             a.settings.rows,
             a.settings.diameter,
@@ -688,6 +748,7 @@ function Lab() {
               a.right,
               a.motif,
             );
+            extended = g.explore ? extend(textile, o, a.motif) : undefined;
             if (draftCanvas.current) {
               const tile = draftCanvas.current;
               tile.width = textile.columns;
@@ -712,43 +773,22 @@ function Lab() {
           (iteration < 0 || testingCloth) &&
           textile
             ? {
+                cloth: a.simple ? { ...o, amplitude: 0.42 } : o,
+                travel,
+                delta,
+                zoom: g.zoom,
                 motion: a.simple
-                  ? undefined
+                  ? { ...a.effects, zoom: false, wave: false, curve: true }
                   : a.flat && !a.clean
                     ? { ...a.effects, zoom: false, curve: false }
                     : a.effects,
-                draft: textile,
+                draft: q === 1 && extended ? extended : textile,
                 settings: a.settings,
                 progress: q,
                 debug: a.debug && !a.clean,
                 camera: a.clean || a.flat ? "Front" : a.camera,
               }
             : undefined;
-        if (
-          stage?.motion?.zoom &&
-          q === 1 &&
-          glassRef.current.explore &&
-          glassRef.current.zoom !== 2
-        ) {
-          const free = Math.max(
-            0,
-            Math.min(
-              1,
-              (scrollY - scrollLimit()) /
-                Math.max(1, (innerHeight * glassRef.current.distance) / 100),
-            ),
-          );
-          const l = stage.motion.lens;
-          stage.motion = {
-            ...stage.motion,
-            lens: {
-              ...l,
-              end:
-                l.end +
-                (glassRef.current.zoom - l.end) * free * free * (3 - 2 * free),
-            },
-          };
-        }
         view.draw(
           lens,
           !a.clean && a.probe.material ? frozenMode.current : a.mode,
@@ -934,7 +974,7 @@ function Lab() {
   }, [version, total, c.segments, c.curvature]);
   function fields<K extends string>(
     spec: Record<K, [string, number, number, number]>,
-    values: Record<K, number>,
+    values: Record<NoInfer<K>, number>,
     change: (v: Record<K, number>) => void,
   ) {
     return (Object.keys(spec) as K[]).map((k) => {
@@ -1174,6 +1214,7 @@ function Lab() {
                   configure(loom);
                   setTiming(tempo);
                   setEffects(choreography);
+                  changeCloth(natural);
                   setGlass(lensDefaults);
                   setProbe({
                     lock: false,
@@ -1217,6 +1258,157 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Cloth Physics</h3>
+            <div ref={stats} />
+            <div>
+              {Object.entries(choices).map(([name, p]) => (
+                <button
+                  key={name}
+                  onClick={() => changeCloth({ ...cloth, ...p })}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            {(
+              [
+                ["enabled", "Enable cloth physics"],
+                ["mesh", "Surface mesh"],
+                ["normals", "Surface normals"],
+                ["yarns", "Render yarns"],
+                ["freeze", "Freeze surface"],
+                ["flat", "Compare flat"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <input
+                  type="checkbox"
+                  checked={cloth[k]}
+                  onChange={(e) =>
+                    changeCloth({ ...cloth, [k]: e.target.checked })
+                  }
+                />
+              </label>
+            ))}
+            <div>
+              {["Front", "Oblique"].map((v) => (
+                <button key={v} onClick={() => look(v)}>
+                  {v}
+                </button>
+              ))}
+            </div>
+            {fields(
+              {
+                depth: ["Maximum depth (%)", 0, 14, 0.5],
+                amplitude: ["Fold amplitude", 0, 2, 0.05],
+                wavelength: ["Wavelength", 0.65, 2, 0.05],
+                direction: ["Fold direction", -65, 65, 1],
+                asymmetry: ["Fold asymmetry", 0, 1, 0.05],
+                stiffness: ["Stiffness", 0, 1, 0.05],
+                bending: ["Bending resistance", 0, 1, 0.05],
+                weight: ["Weight", 0.5, 2, 0.05],
+                stretch: ["Stretch resistance", 0, 1, 0.05],
+                damping: ["Damping", 0.6, 1.2, 0.05],
+                duration: ["Settling (ms)", 350, 1700, 25],
+                tension: ["Boundary tension", 0.15, 0.6, 0.01],
+                response: ["Scroll response", 0, 1, 0.05],
+                inertia: ["Inertia", 0, 1, 0.05],
+                sensitivity: ["Sensitivity", 0.1, 2, 0.05],
+                limit: ["Dynamic limit (%)", 0, 3, 0.1],
+                rest: ["Rest shape", 0, 1.5, 0.05],
+              },
+              cloth,
+              (v) => changeCloth({ ...cloth, ...v }),
+            )}
+            <label>
+              Curvature onset
+              <input
+                type="range"
+                min="0"
+                max=".8"
+                step=".01"
+                value={effects.surface.onset}
+                onChange={(e) =>
+                  setEffects({
+                    ...effects,
+                    surface: { ...effects.surface, onset: +e.target.value },
+                  })
+                }
+              />
+            </label>
+            <label>
+              Curvature progression
+              <input
+                type="range"
+                min=".7"
+                max="2"
+                step=".05"
+                value={effects.surface.power}
+                onChange={(e) =>
+                  setEffects({
+                    ...effects,
+                    surface: { ...effects.surface, power: +e.target.value },
+                  })
+                }
+              />
+            </label>
+            <h3>Textile Exploration</h3>
+            <div>
+              {(
+                [
+                  ["Completed", 0],
+                  ["Explore", 0.5],
+                  ["Lens exit", cloth.exit + 0.06],
+                  ["Pull back", cloth.pull + 0.1],
+                  ["Lower edge", 1],
+                ] as const
+              ).map(([label, v]) => (
+                <button
+                  key={label}
+                  onClick={() => {
+                    scrub(null);
+                    window.scrollTo(
+                      0,
+                      scrollLimit() +
+                        ((innerHeight * glass.distance) / 100) * v,
+                    );
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label>
+              Distance (vh)
+              <input
+                type="range"
+                min="10"
+                max="300"
+                step="5"
+                value={glass.distance}
+                onChange={(e) =>
+                  setGlass({ ...glass, distance: +e.target.value })
+                }
+              />
+              <output>{glass.distance}</output>
+            </label>
+            {fields(
+              {
+                extra: ["Additional length (%)", 35, 140, 5],
+                travel: ["Vertical travel (%)", 70, 110, 1],
+                speed: ["Travel speed", 0.55, 1.45, 0.05],
+                exit: ["Lens exit onset", 0.55, 0.92, 0.01],
+                contraction: ["Lens contraction", 0.65, 2, 0.05],
+                pull: ["Pull-back onset", 0.55, 0.9, 0.01],
+                intensity: ["Pull-back intensity", 0, 1, 0.05],
+                edge: ["Lower edge position", 0.6, 0.94, 0.01],
+                repeats: ["Pattern repeats (0 auto)", 0, 6, 1],
+                responsive: ["Responsive framing", 0, 1, 0.05],
+              },
+              cloth,
+              (v) => changeCloth({ ...cloth, ...v }),
+            )}
             <h3>Magnification</h3>
             <div ref={readLens}>
               M to inspect · Arrow keys to move · Esc to dismiss
@@ -1270,7 +1462,7 @@ function Lab() {
                 ["mobile", "Mobile diameter", 100, 220, 5],
                 ["offset", "Touch offset", 0, 180, 2],
                 ["slop", "Touch movement threshold", 3, 30, 1],
-                ["distance", "Exploration (vh)", 10, 300, 5],
+
                 ["zoom", "Exploration zoom", 1, 3, 0.05],
               ] as const
             ).map(([k, label, min, max, step]) => (

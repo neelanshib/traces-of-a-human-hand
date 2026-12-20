@@ -1,5 +1,7 @@
 import { region, textilePoint, type Lens } from "./lens.ts";
 import { beat } from "./weave.ts";
+import { deform, surface as createSurface } from "./surface";
+import { tour, natural, type Draping } from "./drape";
 import { seamAt } from "./seam.ts";
 import { framing } from "./choreography";
 import { applyDye, type DyeOverride } from "./palette.ts";
@@ -10,7 +12,9 @@ import type { Layers, Parameters } from "./spatial";
 
 // Each row contains a yarn's projected centreline and cumulative rest length.
 // gl_InstanceID selects a row and a helical ply. Only the texture is streamed.
-const vertex = `
+const vertex =
+  deform +
+  `
 uniform highp sampler2D paths,alignedPaths;
 uniform vec4 localRows,localGrid;uniform float contactBias;
 uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
@@ -36,13 +40,13 @@ const bend = `
  float lengthInKnots=dataAt(row,2).w;
  if(macroPass){
    index=(warpBand?localGrid.y:localRows.x)+floor(position.y*localGrid.x+.5)/localGrid.z;
-   index=min(index,warpBand?localGrid.w:lengthInKnots+1.);
+   index=min(index,warpBand?localGrid.w-localRows.w*(.5+.5*sin(spec.y)):lengthInKnots+1.);
  }
  if(spec.w==0.&&!macroPass){
    float ring=floor(position.y*seam.w+.5);
    float start=max(0.,seam.x*seam.y+1.);
-   tail=ring>=start;
-   index=tail ? min(float(alignedSteps),seam.z+ring-start)/float(alignedSteps)*float(alignedN) : ring/seam.y;
+   tail=ring>=start&&seam.x!=-2.;
+   index=tail ? min(float(alignedSteps),seam.z+ring-start)/float(alignedSteps)*float(alignedN) : (seam.x==-2.?min(ring/seam.y,seam.z):ring/seam.y);
  }else{
  if(!macroPass)index=min(floor(position.y*seam.w+.5)/seam.y,lengthInKnots+1.);
  if(spec.w!=0.){
@@ -98,22 +102,7 @@ const bend = `
  dye*=1.-.58*smoothstep(0.,R,-center.z);
  dye*=1.-.44*smoothstep(0.,R,bind)*smoothstep(0.,R,center.z);
  }
- // Shared spatial shear F(x,y,z) = (x,y,z+h(x,y)). Equal XY receives
- // exactly the same lift. Transform normals by the inverse transpose.
- if(roll.x!=0.){
-   float x=(yarnPosition.x-field.x)/field.y;
-   float y=-yarnPosition.y/field.z;
-   float a=roll.w;
-   float r=x-a*(.38-.54*y);
-   float shape=.85-.74*r*r+.12*x*y-.18*y*y;
-   float v=clamp((roll.y+yarnPosition.y)/roll.z,0.,1.);
-   float fade=v*v*(3.-2.*v);
-   float dx=(-1.48*r+.12*y)/field.y;
-   float dy=(1.48*r*a*.54-.12*x+.36*y)/field.z;
-   vec2 slopeXY=roll.x*(fade*vec2(dx,dy)+vec2(0.,shape*6.*v*(1.-v)/roll.z));
-   yarnPosition.z+=roll.x*shape*fade;
-   objectNormal=normalize(vec3(objectNormal.xy-objectNormal.z*slopeXY,objectNormal.z));
- }
+ yarnPosition=bendCotton(yarnPosition,objectNormal,dye);
  }
  fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
 `;
@@ -180,7 +169,9 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   const fabric = cloth(world, layers);
   let sheet: ReturnType<typeof grid> | undefined,
     stamp = "";
+  const clothSurface = createSurface(scene);
   const uniforms = {
+    ...clothSurface.uniforms,
     localRows: { value: new T.Vector4() },
     localGrid: { value: new T.Vector4(0, 0, 0, 0) },
     contactBias: { value: 1 },
@@ -232,21 +223,19 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   });
   strand.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      ...clothSurface.uniforms,
       roll: uniforms.roll,
       field: uniforms.field,
       woven: uniforms.woven,
     });
     shader.vertexShader =
+      deform +
       "uniform vec4 roll;uniform vec3 field;uniform bool woven;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
  vec3 transformed=position;
- if(woven&&roll.x!=0.){
- float x=(position.x-field.x)/field.y,y=-position.y/field.z;
- float r=x-roll.w*(.38-.54*y);
- transformed.z+=roll.x*(.85-.74*r*r+.12*x*y-.18*y*y)*smoothstep(0.,roll.z,roll.y+position.y);
- }`,
+ if(woven){vec3 normalCotton=vec3(0.,0.,1.); vec3 tint=vec3(1.);transformed=bendCotton(transformed,normalCotton,tint); }`,
       );
   };
   const coords = new T.BufferAttribute(
@@ -277,20 +266,26 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         }
       | undefined;
   const eye = new T.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
+  let repaint: ((t: number, m: number) => void) | undefined;
+  let exit = 0;
   const pixel = new Uint8Array(4);
   return {
+    settle(t: number, m: number) {
+      repaint?.(t, m);
+    },
     sample(x: number, y: number) {
       if (!frame) return;
       const d = frame.stage.draft,
         p = textilePoint(x, y, width, camera.zoom, frame.top);
       return {
         ...p,
+        exit,
         completion: frame.completion,
         relative: frame.relative,
         inside:
           Math.abs(p.x - width / 2) <= d.width / 2 &&
           p.y >= 0 &&
-          p.y <= frame.completion * d.height,
+          p.y <= frame.completion * d.rows.length * d.pitch,
       };
     },
     magnify(
@@ -390,6 +385,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     },
     dispose() {
       patch?.dispose();
+      clothSurface.dispose();
       local?.dispose();
       fabric.dispose();
       sheet?.dispose();
@@ -406,9 +402,19 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       mode: number,
       track: number,
       depth: boolean,
-      stage?: Stage,
+      stage?: Stage & {
+        cloth?: Draping;
+        travel?: number;
+        delta?: number;
+        zoom?: number;
+        reduced?: boolean;
+      },
       diagnostics?: { full: boolean; lock: boolean; info: HTMLElement | null },
     ) {
+      repaint = undefined;
+      clothSurface.clear();
+      mesh.visible = true;
+      exit = 0;
       frame = undefined;
       camera.zoom = s.zoom;
       // OrthographicCamera zooms about the frustum centre. Keep that X,
@@ -481,19 +487,38 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           track === r.id ? color.set("#ff7542") : color.multiplyScalar(0.19);
         let offset = submitted++ * (n + 3) * 4,
           arc = 0;
-        for (let i = 0; i <= n; i++) {
-          const a = p[i];
-          arc += a.size;
-          array[offset++] = a.x;
-          array[offset++] = -a.y;
-          array[offset++] = z;
-          array[offset++] = arc;
+        const extended =
+          stage && stage.progress === 1
+            ? Math.max(
+                0,
+                (stage.draft.rows.length * stage.draft.pitch) /
+                  stage.draft.height -
+                  1,
+              )
+            : 0;
+        const extra = Math.min(n, Math.floor(n * extended));
+        const strideY = (p[n].y - p[0].y) / n;
+        for (let i = 0; i <= n + extra; i++) {
+          const a =
+            i <= n
+              ? p[i]
+              : { ...p[i - n], x: r.warpX, y: p[n].y + (i - n) * strideY };
+          if (i <= n) {
+            arc += a.size;
+            array[offset++] = a.x;
+            array[offset++] = -a.y;
+            array[offset++] = z;
+            array[offset++] = arc;
+          }
           if (mode !== 2) continue;
-          const end = !r.suspended && i === n;
+          const end = !r.suspended && i === n && !extended;
           const density = end
             ? Math.ceil(s.density * 0.12)
             : Math.floor(s.density * 0.029 + (a.grain + 1) * 0.49);
-          const b = p[i + 1] ?? p[i - 1],
+          const b =
+              i >= n && extended
+                ? { x: a.x, y: a.y + strideY }
+                : (p[i + 1] ?? p[i - 1]),
             dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
           const tx = ((b.x - a.x) / dist) * (end ? -1 : 1),
             ty = ((b.y - a.y) / dist) * (end ? -1 : 1);
@@ -525,6 +550,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               dz =
                 knotsData[at + 2] + f * (knotsData[at + 6] - knotsData[at + 2]);
             }
+            if (v + 12 > coords.count) continue;
             const point = (u: number, bend: number) => {
               const off =
                 side * d * (end ? 0.31 * Math.abs(h) : 0.35) +
@@ -623,11 +649,19 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           steps,
           stage.progress,
         );
-        const rings = Math.max(
-          count > world.length ? (stage.draft.columns + 1) * quality : 0,
-          Math.max(0, join.last * quality + 1) + steps - join.first,
-        );
+        const rings =
+          stage.progress === 1
+            ? (Math.max(stage.draft.rows.length, stage.draft.columns) + 18) *
+              quality
+            : Math.max(
+                count > world.length ? (stage.draft.columns + 1) * quality : 0,
+                Math.max(0, join.last * quality + 1) + steps - join.first,
+              );
         uniforms.seam.value.set(join.last, quality, join.first, rings);
+        if (stage.progress === 1) {
+          uniforms.seam.value.x = -2;
+          uniforms.seam.value.z = stage.draft.rows.length + 1;
+        }
         const code = [rings, facets, diag].join();
         if (code !== stamp) {
           sheet?.dispose();
@@ -670,7 +704,67 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
             );
           selected.lookAt(at);
         }
-        renderer.render(scene, selected);
+        const d = stage.draft,
+          o = stage.cloth ?? natural;
+        const finished =
+          stage.progress === 1 && d.rows.length * d.pitch > d.height + 0.01;
+        const basic = sheet!;
+        repaint = (t, delta) => {
+          clothSurface.update(stage, o, t, delta, width);
+          mesh.visible = o.yarns;
+          lines.visible = o.yarns && mode === 2;
+          if (finished && !diag && frame) {
+            const v = tour(
+              d,
+              o,
+              t,
+              f.factor,
+              stage.motion?.zoom ? stage.zoom : f.factor,
+            );
+            exit = v.exit;
+            frame.top = v.top;
+            frame.relative = v.factor;
+            camera.zoom = s.zoom * v.factor;
+            camera.position.y = height * (1 - 1 / camera.zoom) * 0.5 - v.top;
+            camera.updateProjectionMatrix();
+            // Draw a moving window of the fixed draft. Keep a guard band
+            // for displaced yarns and the same terminal warp beyond the fell.
+            const first = Math.max(
+              0,
+              Math.floor((v.top - 0.04 * d.height) / d.pitch) - 3,
+            );
+            const last = Math.min(
+              d.rows.length,
+              Math.ceil(
+                (v.top + d.height / v.factor + 0.04 * d.height) / d.pitch,
+              ) + 3,
+            );
+            const ends = Math.min(14, Math.ceil((0.05 * d.height) / d.pitch));
+            const stop = d.rows.length + ends;
+            uniforms.localRows.value.set(
+              0,
+              d.columns,
+              d.columns + first,
+              ends * 0.28,
+            );
+            uniforms.localGrid.value.set(rings, first, quality, stop);
+            basic.instanceCount =
+              (d.columns + Math.max(0, last - first)) * plies;
+            basic.setDrawRange(
+              0,
+              Math.min(
+                rings,
+                quality * Math.max(d.columns + 1, last - first + ends + 2),
+              ) *
+                facets *
+                6,
+            );
+          }
+          renderer.render(scene, selected);
+          uniforms.localGrid.value.x = 0;
+          basic.setDrawRange(0, Infinity);
+        };
+        repaint(stage.travel ?? 0, stage.delta ?? 0);
         return;
       }
       lines.visible = mode === 2;

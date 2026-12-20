@@ -76,7 +76,7 @@ for (const [width, height, n] of [
     "exploration preserves duration and holds final frame at " + width,
     () => {
       const end = Math.round(height * 4.225);
-      assert.equal(weaveEnd(end + height, height, o), end);
+      assert.equal(weaveEnd(end + Math.round(1.5*height), height, o), end);
       assert.equal(weaveEnd(end, height, { ...o, explore: false }), end);
       assert.equal(positionAt(end + height, height, end), 600);
       assert.equal(positionAt(end, height, end), 600);

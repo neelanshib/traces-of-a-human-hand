@@ -57,7 +57,12 @@ export function explorer(
     tx = x = p.clientX;
     ty = y = p.clientY;
     const point = view.sample(x, y);
-    if (!point?.inside || !available(settings(), point.completion)) return;
+    if (
+      !point?.inside ||
+      point.exit === 1 ||
+      !available(settings(), point.completion)
+    )
+      return;
     timer = window.setTimeout(() => {
       held = true;
       muted = false;
@@ -209,7 +214,8 @@ export function explorer(
       const t =
         reduced || !duration ? 1 : Math.min(1, (now - start) / duration);
       amount = target + (from - target) * (1 - t) ** 3;
-      const visible = pinned || (hover && (!touch || held)) || amount > 0.001;
+      const strength = amount * (1 - (p?.exit ?? 0));
+      const visible = pinned || (hover && (!touch || held)) || strength > 0.001;
       if (!visible) {
         ring.hidden = canvas.hidden = true;
         delete ring.dataset.lens;
@@ -218,13 +224,13 @@ export function explorer(
         return;
       }
       const d = diameter(o, innerWidth, innerHeight, touch);
-      const size = small + (d - small) * amount,
-        mag = 1 + amount * (o.magnification - 1);
-      const cy = touch ? Math.max(size / 2, y - amount * o.offset) : y;
+      const size = small + (d - small) * strength,
+        mag = 1 + strength * (o.magnification - 1);
+      const cy = touch ? Math.max(size / 2, y - strength * o.offset) : y;
       const stamp = [
         x.toFixed(2),
         y.toFixed(2),
-        amount.toFixed(5),
+        strength.toFixed(5),
         cy.toFixed(2),
         touch,
         key,
@@ -238,11 +244,11 @@ export function explorer(
       el.style.cursor = touch || !hover ? "" : "none";
       ring.style.transform = "translate3d(" + x + "px," + cy + "px,0)";
       ring.style.setProperty("--diameter", size + "px");
-      ring.style.setProperty("--dot", String(touch ? 0 : 1 - amount));
+      ring.style.setProperty("--dot", String(touch ? 0 : 1 - strength));
       ring.style.setProperty("--stroke", 1 + (o.border - 1) * amount + "px");
       ring.style.setProperty("--shade", String(o.shadow * amount));
       ring.style.color = o.color;
-      canvas.hidden = !p || amount < 0.001 || o.compare;
+      canvas.hidden = !p || strength < 0.001 || o.compare;
       if (!canvas.hidden && p) {
         const info = view.magnify(canvas, x, y, size, mag, o, d);
         if (report)

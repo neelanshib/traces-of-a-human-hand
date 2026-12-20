@@ -24,7 +24,9 @@ export function cloth(world: World, layers: Layers) {
   function update(stage: Stage, s: Parameters & DyeOverride, width: number) {
     const { draft: d, settings: o } = stage,
       b = beat(stage.progress, d, o);
-    const n = Math.max(d.columns, d.rows.length) + 2,
+    // Buffer dimensions belong to the draft and stay fixed under scrubbing.
+    const tails = d.rows.length * d.pitch > d.height + 0.01 ? 16 : 0;
+    const n = Math.max(d.columns, d.rows.length + tails) + 2,
       stride = n + 3;
     if (last !== d) {
       last = d;

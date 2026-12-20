@@ -22,7 +22,7 @@ export const lensDefaults = {
   offset: 106,
   slop: 10,
   explore: true,
-  distance: 100,
+  distance: 150,
   zoom: 2,
   compare: false,
   freeze: false,
