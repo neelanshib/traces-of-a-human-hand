@@ -44,6 +44,7 @@ const versions = [
  ['narrative-winding','Connected winding','Retained textile edge · curved feeds · reversible hand-wound layers'],
  ['narrative-sequential','Sequential winding','Individual loops · staggered take-up · two retained warp ends'],
  ['narrative-early','Earlier winding','Winding during gathering · fewer simultaneous loops'],
+ ['narrative-direct','Direct winding','Individual curves from the hem to the winding layers'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])

@@ -57,6 +57,7 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | narrative-winding | 86393f4 | Connected winding from fb0ec3f. Held textile edge, curved colour gathering, two tangent feeds and progressive cross-winding. 93 tests passed. | CvcIZ-6O |
 | narrative-sequential | 468d05b | Individual curved ends wind from the outside of each cluster inward. Two original ends stay attached. Unchanged src/ending.ts control defaults and material, no overrides. 94 tests passed including half-percent sampling and reverse checks at six sizes. | DsJE2-NP |
 | narrative-early | 9b85bcd | Winding begins at 21% with shorter loops only near take-up. No overrides. 94 tests passed. Start and end samples matched 468d05b for 115 and 330 yarns. | DFiz9e09 |
+| narrative-direct | 0c7b57f | Direct cubic paths from distributed hem ends with 2.9–4.1% take-up intervals by wound volume. No overrides. 94 tests passed. Sampled connectors and final geometry matched 9b85bcd for 115 and 330 yarns. | TU6lnvEe |
 
 Open http://127.0.0.1:5180/narrative-winding/?ending=0 to scroll the last two viewport heights or use http://127.0.0.1:5180/winding-review/ for matched captures. The saved ending defaults are in src/ending.ts. Reveal and grouping onset 15%, winding from 35%, acceleration 1.45, outer layers complete at 95%, final framing through 100%. Desktop targets are 36% and 64%. No custom control overrides. Forward and reverse checks covered six simulated aspect ratios and three browser sizes. Earlier material and lens modules are unchanged.
 
