@@ -1,3 +1,4 @@
+import {standard as cottonLight} from './light'
 import {ending} from "./ending";
 import { choices, extend, natural, spring, clamp } from "./drape";
 import { rhythm } from "./weave";
@@ -100,7 +101,7 @@ const count = counts.includes(requested)
   ? requested
   : fabricCamera(innerWidth).hero;
 const start = { ...defaults, count };
-const baselines = { ...initial, diameter: diameterAt(innerWidth) };
+const baselines = { ...initial, roughness:cottonLight.roughness, direction:cottonLight.angle, power:cottonLight.key, ambient:cottonLight.ambient, shadow:cottonLight.ply, diameter: diameterAt(innerWidth) };
 const gaps = [12, 20, 28];
 const cameraFields: Record<keyof Camera, [string, number, number, number]> = {
   hero: ["Hero yarn count", 16, 96, 1],
@@ -275,7 +276,7 @@ function Lab() {
     meter = useRef<HTMLSpanElement>(null);
   const [c, set] = useState(start),
     [s, adjust] = useState(baselines);
-  const [indigo, setIndigo] = useState<string>(cotton.indigo);
+  const [indigo, setIndigo] = useState<string>(cottonLight.indigo);
   const [mode, choose] = useState(
     query.get("mode") === "A" ? 0 : query.get("mode") === "B" ? 1 : 2,
   );
@@ -349,7 +350,7 @@ function Lab() {
   const report = useRef<HTMLDivElement>(null);
   const [effects, setEffects] = useState(choreography);
   const [motif, setMotif] = useState(design),
-    [ivory, setIvory] = useState<string>(cotton.ivory),
+    [ivory, setIvory] = useState<string>(cottonLight.ivory),
     [flat, flatten] = useState(false),
     [preview, showPreview] = useState(false);
   const draftCanvas = useRef<HTMLCanvasElement>(null);
@@ -1242,14 +1243,14 @@ function Lab() {
                   scrub(null);
                   selectDraft(figured);
                   setMotif(design);
-                  setIvory(cotton.ivory);
+                  setIvory(cottonLight.ivory);
                   flatten(false);
                   showPreview(false);
                   look("Front");
                   reverse(false);
                   inspect(false);
                   setFeel(handling);
-                  setIndigo(cotton.indigo);
+                  setIndigo(cottonLight.indigo);
                   enable(true);
                   setPaper(paperDefaults);
                   tint("#302720");

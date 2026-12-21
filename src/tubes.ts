@@ -264,7 +264,8 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   const samples=width<700?192:256
   const balls=winding(world,layers,material,grid(samples,8,true),samples,strand)
   const lamp=key.clone(),ambient=fill.clone()
-  balls.scene.add(lamp,ambient,cotton.fill.clone())
+  const ballFill=cotton.fill.clone()
+  balls.scene.add(lamp,ambient,ballFill)
   const gl = renderer.getContext();
   let local: T.WebGLRenderer | undefined,
     patch: ReturnType<typeof grid> | undefined,
@@ -443,6 +444,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       uniforms.plies.value = plies;
       uniforms.twist.value = s.twist;
       uniforms.detail.value = s.detail;
+      cotton.controls(s)
       uniforms.shadowAmount.value = s.shadow;
       uniforms.fuzziness.value = mode === 2 ? s.density / 55 : 0;
 
@@ -781,7 +783,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           if(!shot||p<finish.reveal)cotton.render(renderer,scene,selected,mesh,d.diameter)
           else renderer.clear()
           if(shot&&plan&&o.yarns){
-            lamp.copy(key);ambient.copy(fill)
+            lamp.copy(key);ambient.copy(fill);ballFill.copy(cotton.fill)
             balls.update(plan,p,finish,shot,s,plies,mode===2)
             uniforms.paths.value=balls.paths;uniforms.transport.value=balls.frames
             uniforms.n.value=samples;uniforms.woven.value=false;uniforms.windingPass.value=true

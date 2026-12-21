@@ -1,3 +1,5 @@
+import type {Parameters} from './spatial'
+import type {DyeOverride} from './palette'
 import * as T from 'three'
 import {model} from './model'
 import {lighting,lightingUniforms,lights,tune,perturb,finish} from './light'
@@ -66,5 +68,15 @@ export function cottonPass(mat:T.MeshStandardMaterial,uniforms:Record<string,T.I
   r.autoClear=clear
   r.render(scene,camera)
  }
- return {fill,render,dispose(){depths.forEach(d=>d.dispose());prepass.dispose()}}
+ function controls(s:Parameters&DyeOverride){
+  lighting.angle=s.direction
+  lighting.key=s.power
+  lighting.ambient=s.ambient
+  lights(preset,key,ambient,fill,1)
+  if(s.indigo)lightingUniforms.ink.value.set(s.indigo).multiplyScalar(2**((s.blue-55)/80))
+  if(s.ivory)lightingUniforms.cream.value.set(s.ivory)
+  mat.roughness=s.roughness
+  uniforms.plyShade.value=s.shadow
+ }
+ return {fill,render,controls,dispose(){depths.forEach(d=>d.dispose());prepass.dispose()}}
 }
