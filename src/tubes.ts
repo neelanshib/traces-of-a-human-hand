@@ -1,3 +1,4 @@
+import {referenceLens} from './referenceLens'
 import {cottonPass} from './photographic'
 import {ending,framingEnd,phase,type Ending} from "./ending"
 import {winding} from "./winding"
@@ -215,6 +216,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   });
   const cotton=cottonPass(material,uniforms,vertex,bend,shade,surface,key,fill)
   scene.add(cotton.fill)
+  const lensMaterial=referenceLens(material)
   // Orthographic view sees only the front half of each ply.
   const geometry = grid(384, 6),
     distant = grid(width < 700 ? 192 : 240, 4);
@@ -381,8 +383,10 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         uniforms.contactBias.value = o.contact;
         uniforms.detail.value = detail * o.bias;
         uniforms.fuzziness.value = fuzz * o.fibres;
+        mesh.material=lensMaterial.forPatch(d,width,local)
         cotton.render(local,scene,eye,mesh,d.diameter);
       } finally {
+        mesh.material=material
         mesh.geometry = original;
         uniforms.localGrid.value.x = 0;
         uniforms.detail.value = detail;
@@ -394,7 +398,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     flush() {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
-    dispose() {balls.dispose();cotton.dispose();
+    dispose() {balls.dispose();cotton.dispose();lensMaterial.dispose();
       patch?.dispose();
       clothSurface.dispose();
       local?.dispose();
