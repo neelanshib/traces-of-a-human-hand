@@ -51,8 +51,15 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | narrative-original | 1551501 | Complete experiment/ending snapshot from a910079 plus the four working ending files. Original framing retained. 84 tests passed. | NPz5qKAg |
 | narrative-hybrid | a23d7a5 | Hybrid Photographic Narrative. 87 tests passed including three responsive registration tests. | BJT-mSK5 |
 | narrative-navigation | 8b98ed4 | Hybrid Photographic Narrative with frame-synchronised jumps. 87 tests passed. Verified repeated jumps from winding to hero, balls, folds, warp and hero. | B_lxRSqh |
+| narrative-cotton | 384fe5f | B · Approved 1551501 with cotton-light preset 2 and model 4 on live yarns. 84 tests passed. | CXUWy5HE |
+| narrative-photo-lens | 2bf2dae | C · Lab diamond section registered in the original local camera only. 87 tests passed. | aI3M8k0e |
+| narrative-cotton-controls | fb0ec3f | Final C · Material controls and existing lint use lab defaults. 87 tests passed. | BZRztr4z |
 
-The latest interactive version is http://127.0.0.1:5180/narrative-navigation/ with the same material defaults.
+The approved foundation is narrative-original. The rejected hybrid remains separate. The new checkpoints use saved build directories and immutable tags without additional worktrees. The latest preview is http://127.0.0.1:5180/narrative-cotton-controls/ and the matched captures are at http://127.0.0.1:5180/cotton-review/.
+
+The three preset modules come from lab/cotton-light. Indigo #2b3e54, ivory #e5d1b0, key 3.25 at 46° and 34° elevation, ambient 0.69, fill 0.42, exposure 1.08, saturation 1.04, roughness 0.92, micro 1.38, ply 0.76, scatter 0.88, occlusion 0.85, contact 0.86, softness 0.62 and tone 1. The original geometry detail stays separate. No extra lab exterior ribbons. No non-default control values were requested.
+
+All 124,740 exported crossing classes matched. The source crop repeats outside its footprint. The lens uses undeformed coordinates on the moving patch. Browser captures at 1338 × 901 covered the hero, weaving, settled cloth, centred lens and winding. The original final camera crops most of the blue ball at this size.
 
 Open http://127.0.0.1:5180/narrative-hybrid/ or http://127.0.0.1:5180/narrative-original/ for the full scroll. H toggles controls. Use ?clean for the unobstructed hybrid or ?edit for the original development tools. No approved non-default values were supplied. All photographic options default on. The original camera, timing and physics parameters remain in the snapshot. The hybrid translates the ending centres from draft to viewport coordinates to keep both balls in frame.
 

@@ -38,6 +38,9 @@ const versions = [
  ['narrative-original','Original narrative','Preserved complete ending · original camera and material'],
  ['narrative-hybrid','Hybrid Photographic Narrative','Full scroll · live yarns · photographic folds and lens · paired winding'],
  ['narrative-navigation','Hybrid Photographic Narrative · revised jumps','Frame-synchronised stage navigation · same materials and choreography'],
+ ['narrative-cotton','B · Photographic Cotton','Original narrative · lab preset 2 · procedural lens'],
+ ['narrative-photo-lens','C · Generated Reference lens','Photographic Cotton · registered lens only'],
+ ['narrative-cotton-controls','C · Photographic Cotton final','Registered lens · original controls with lab defaults'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -71,6 +74,9 @@ for(const [id] of versions){
    const js=asset.endsWith('.js')
    pages.set('/'+id+'/assets/'+asset,[js?'text/javascript':'text/css',js?readFileSync(join(root,'assets',asset)):readFileSync(join(root,'assets',asset),'utf8').replaceAll('/assets/','/'+id+'/assets/')])
  }
+}
+for(const file of readdirSync('.lab-versions/cotton-review')){
+ if(file==='index.html'||file.endsWith('.jpg'))pages.set('/cotton-review/'+(file==='index.html'?'':file),[file==='index.html'?'text/html':'image/jpeg',readFileSync('.lab-versions/cotton-review/'+file)])
 }
 const options=versions.map(([id,name])=>`<option value="${id}">${id} · ${name}</option>`).join('')
 pages.set('/', ['text/html',`<!doctype html><html lang="en"><meta charset="utf-8">
