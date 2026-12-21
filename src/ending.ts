@@ -138,37 +138,29 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  const gathered=o.onset+.20
  const group=e.connector?phase(p,o.onset,o.wind):phase(p,start,gathered+.015*e.r)**o.timing
  const lift=phase(p,o.reveal*.45+e.r*.035,gathered)
- // Only the next few ends turn back into loops. Waiting ends hang in
- // separate lanes until the rolling surface is ready to receive them.
  const rank=e.rank/Math.max(1,count-1)
- const duration=.053+.024*e.tilt
+ const duration=.029+.012*e.tilt
  const begin=rank*(1-duration)
- const ready=phase(cam.wound+.082*phase(p,o.onset,o.wind),begin,begin+.065)
  const bend=Math.min(h,w)*o.sag*(1.25-o.tension*.65)/o.gravity
- const lane=(e.slot+.5)/count-.5,sign=e.side?1:-1
- const width=Math.min(w*.32,h*.47)*o.spacing
- // Neighbouring ends share a sweep, with distinct depths and return arcs.
- const family=Math.floor((lane+.5)*9)
- const sweep=sign*Math.sin(4.2*family+e.side+.83)
- const slack=(.69+.19*Math.sin(1.69*family+e.side)+.32*e.r)*o.curve
- const fall=phase(cam.wound,0,.92)
+ const lane=(e.slot+.5)/count-.5
+ // Leave the waiting ends distributed along the hem. Each end moves
+ // independently from here to its own contact on the growing roll.
+ // Outer ends wind first. Keep the remaining roots spread across the
+ // available edge instead of letting the last few crowd its midpoint.
+ const spread=1/Math.max(.13,1-cam.wound)
+ const offset=.24*Math.tanh(lane*spread*2.15)
+ const hem=plan.center+w*((e.side?.25:-.25)+offset)
+ const rest=h*(.035+.099*e.r+.024*e.tilt)
  function loose(t:number){
   const wave=Math.sin(t*4.7+e.seed)*.045+e.drift*.19
   const x=e.x+t*t*(bend*wave*(.14+.86*lift)+(e.x-plan.center)*(o.spacing-1))
   const y=cam.edge+mix(e.l,h*(.72+.12*e.r),phase(p,.12,.255))*t*(1-.017*t*o.gravity)
-  const a=t*(3.48+.82*e.tilt+.36*Math.sin(family+fall*3))
-  const curl=Math.sin(a)*slack
-  const loop={
-   x:c.x+width*(lane*1.09+(.115*sweep+e.drift*.085)*curl+.06*Math.sin(family*2.5+e.tilt)*t*t),
-   y:cam.edge+h*(.092+.042*e.tilt)*t+bend*((1-Math.cos(a))*.117*slack+.071*Math.sin(Math.PI*t))*(1-.35*fall),
-   z:h*o.depth*(e.drift*.07*t+.064*curl*o.crossing)}
   const initial={x:x+lift*(1-group)*bend*.08*Math.sin(t*5+lane*6)*t,y,z:e.drift*h*.09*o.depth*t}
   if(e.connector)return blend(initial,sp.feed(t),group)
-  const hanging={
-   x:c.x+width*(lane*1.09+(.04*sweep+.033*e.drift)*Math.sin(t*3.6)),
-   y:cam.edge+h*(.29+.09*e.r-.11*fall)*t,
-   z:h*o.depth*e.drift*.07*t}
-  return blend(initial,blend(hanging,loop,ready),group)
+  return blend(initial,{
+   x:hem+bend*.024*e.drift*t*t,
+   y:cam.edge+rest*t,
+   z:h*o.depth*e.drift*.025*t},group)
  }
  if(e.connector){
   const extent=Math.min(span,sp.head)
@@ -178,7 +170,7 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  // Advance by deposited volume. Earlier turns remain in the rolling frame
  // rather than revolving once per incoming turn.
  const take=phase(cam.wound,begin,begin+duration)
- const approach=phase(cam.wound+.038*phase(p,o.wind-.04,o.wind),begin,begin+.038)
+ const approach=phase(cam.wound+.025*phase(p,o.onset,o.wind),begin,begin+.025)
  const split=(1-take)/(1+take*3)
  const outer=(e.rank+1)*span
  function wrap(u:number){
@@ -189,9 +181,14 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  }
  const tip=wrap(0),next=wrap(.0001)
  const back=unit({x:tip.x-next.x,y:tip.y-next.y,z:tip.z-next.z})
- const arm=Math.min(.08*h,.67*c.radius*Math.sqrt(outer/sp.turns))
+ const arm=Math.min(.036*h,.30*c.radius*Math.sqrt(outer/sp.turns))
  const handle={x:tip.x+arm*back.x,y:tip.y+arm*back.y,z:tip.z+arm*back.z}
- const root=loose(0),elbow=loose(.44)
+ const root=loose(0)
+ const slack=bend*o.curve*(.055+.048*e.r)
+ const elbow={
+  x:mix(root.x,tip.x,.32)+slack*e.drift,
+  y:mix(root.y,tip.y,.32)+slack,
+  z:mix(root.z,tip.z,.32)+slack*e.drift*o.depth*o.crossing}
  // Pull the free end along the remaining slack, then bury it in the roll.
  function get(t:number){
   if(t>=split&&take>0)return wrap(take*(t-split)/(1-split))

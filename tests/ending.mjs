@@ -29,6 +29,12 @@ for(const [W,H,N] of [[1338,901,330],[1920,1080,330],[768,1024,220],[390,844,115
     if(p>=.95)assert.equal(paths.filter(g=>g.split>0).length,1)
     if(p===.5)assert.ok(paths.some(g=>g.split===0)&&paths.some(g=>g.split===1))
     for(const [i,g] of paths.entries()){
+     if(p>=.4&&g.split===1&&!tracks[i].connector){
+      const root=g.get(0)
+      const dx=(root.x-W/2)*cam.zoom/w*(side?1:-1)
+      assert.ok(dx>0&&dx<.5)
+      for(const t of [.2,.4,.6,.8])assert.ok(g.get(t).y>g.get(t-.2).y)
+     }
      if(tracks[i].connector)assert.equal(g.get(0).y,edge)
      const q=g.get(g.split),r=g.get(Math.max(0,g.split-1e-7))
      assert.ok(Math.hypot(q.x-r.x,q.y-r.y,q.z-r.z)<.01)
