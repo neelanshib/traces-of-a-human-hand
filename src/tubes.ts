@@ -1,3 +1,5 @@
+import {ending,framingEnd,phase,type Ending} from "./ending"
+import {winding} from "./winding"
 import { region, textilePoint, type Lens } from "./lens.ts";
 import { beat } from "./weave.ts";
 import { deform, surface as createSurface } from "./surface";
@@ -18,7 +20,7 @@ const vertex =
 uniform highp sampler2D paths,alignedPaths;
 uniform vec4 localRows,localGrid;uniform float contactBias;
 uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
-uniform int alignedN,alignedSteps;
+uniform int alignedN,alignedSteps;uniform bool windingPass;uniform highp sampler2D transport;uniform float attached;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 uniform vec4 roll;
@@ -73,6 +75,14 @@ const bend = `
  vec3 axis=normalize(vec3(-dir.y,dir.x,0.)+vec3(.00001,0,0));
  vec3 eye=vec3(0,0,1);
  dye=dataAt(row,2).rgb;
+ if(windingPass){
+ vec4 frameA=texelFetch(transport,ivec2(i,row),0);
+ vec4 frameB=texelFetch(transport,ivec2(i+1,row),0);
+ vec4 transported=mix(frameA,frameB,t);
+ axis=normalize(transported.xyz);
+ eye=normalize(cross(normalize(b.xyz-a.xyz+vec3(0.,-.00001,0.)),axis));
+ dye*=transported.w;
+ }
  float phase=spec.y+center.w*spec.z*twist+6.2831853*float(gl_InstanceID%plies)/float(plies);
  float angle=position.x;
  vec3 radial=axis*cos(angle)+eye*sin(angle);
@@ -103,6 +113,12 @@ const bend = `
  dye*=1.-.44*smoothstep(0.,R,bind)*smoothstep(0.,R,center.z);
  }
  yarnPosition=bendCotton(yarnPosition,objectNormal,dye);
+ }
+ if(windingPass&&attached>0.){
+ vec3 n0=objectNormal,d0=dye;
+ vec3 bent=bendCotton(yarnPosition,objectNormal,dye);
+ yarnPosition=mix(yarnPosition,bent,attached);
+ objectNormal=normalize(mix(n0,objectNormal,attached));dye=mix(d0,dye,attached);
  }
  fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
 `;
@@ -171,7 +187,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     stamp = "";
   const clothSurface = createSurface(scene);
   const uniforms = {
-    ...clothSurface.uniforms,
+    windingPass:{value:false},transport:{value:paths},attached:{value:0},...clothSurface.uniforms,
     localRows: { value: new T.Vector4() },
     localGrid: { value: new T.Vector4(0, 0, 0, 0) },
     contactBias: { value: 1 },
@@ -252,6 +268,10 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   lines.frustumCulled = false;
   scene.add(lines);
   const color = new T.Color();
+  const samples=width<700?192:256
+  const balls=winding(world,layers,material,grid(samples,8,true),samples,strand)
+  const lamp=key.clone(),ambient=fill.clone()
+  balls.scene.add(lamp,ambient)
   const gl = renderer.getContext();
   let local: T.WebGLRenderer | undefined,
     patch: ReturnType<typeof grid> | undefined,
@@ -266,12 +286,12 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         }
       | undefined;
   const eye = new T.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
-  let repaint: ((t: number, m: number) => void) | undefined;
+  let repaint: ((t: number, m: number,p:number) => void) | undefined;
   let exit = 0;
   const pixel = new Uint8Array(4);
   return {
-    settle(t: number, m: number) {
-      repaint?.(t, m);
+    settle(t: number, m: number,p:number) {
+      repaint?.(t, m,p);
     },
     sample(x: number, y: number) {
       if (!frame) return;
@@ -383,7 +403,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     flush() {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
-    dispose() {
+    dispose() {balls.dispose();
       patch?.dispose();
       clothSurface.dispose();
       local?.dispose();
@@ -403,7 +423,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       track: number,
       depth: boolean,
       stage?: Stage & {
-        cloth?: Draping;
+        finale?:Ending;endProgress?:number;cloth?: Draping;
         travel?: number;
         delta?: number;
         zoom?: number;
@@ -709,7 +729,10 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         const finished =
           stage.progress === 1 && d.rows.length * d.pitch > d.height + 0.01;
         const basic = sheet!;
-        repaint = (t, delta) => {
+        const finish=stage.finale??ending
+        const plan=finished&&!diag?balls.prepare(d.width,d.height,finish):undefined
+        repaint = (t, delta,p) => {
+          let shot:ReturnType<typeof framingEnd>|undefined
           clothSurface.update(stage, o, t, delta, width);
           mesh.visible = o.yarns;
           lines.visible = o.yarns && mode === 2;
@@ -721,6 +744,10 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               f.factor,
               stage.motion?.zoom ? stage.zoom : f.factor,
             );
+            if(plan&&v.top+d.height/v.factor>=v.end-.04*d.height){
+            shot=framingEnd(plan,p,finish,v.end+d.pitch*.5,v.top,v.factor)
+            v.factor=shot.zoom;v.top=shot.top
+            }
             exit = v.exit;
             frame.top = v.top;
             frame.relative = v.factor;
@@ -740,12 +767,12 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
               ) + 3,
             );
             const ends = Math.min(14, Math.ceil((0.05 * d.height) / d.pitch));
-            const stop = d.rows.length + ends;
+            const stop = d.rows.length + 1;
             uniforms.localRows.value.set(
               0,
               d.columns,
               d.columns + first,
-              ends * 0.28,
+              0,
             );
             uniforms.localGrid.value.set(rings, first, quality, stop);
             basic.instanceCount =
@@ -760,11 +787,24 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
                 6,
             );
           }
-          renderer.render(scene, selected);
+          if(!shot||p<finish.reveal)renderer.render(scene,selected)
+          else renderer.clear()
+          if(shot&&plan&&o.yarns){
+            lamp.copy(key);ambient.copy(fill)
+            balls.update(plan,p,finish,shot,s,plies,mode===2)
+            uniforms.paths.value=balls.paths;uniforms.transport.value=balls.frames
+            uniforms.n.value=samples;uniforms.woven.value=false;uniforms.windingPass.value=true
+            uniforms.attached.value=1-phase(p,finish.reveal,finish.reveal+.14)
+            renderer.autoClear=false
+            renderer.render(balls.scene,selected)
+            renderer.autoClear=true
+            uniforms.n.value=knots;uniforms.paths.value=texture
+            uniforms.woven.value=true;uniforms.windingPass.value=false
+          }
           uniforms.localGrid.value.x = 0;
           basic.setDrawRange(0, Infinity);
         };
-        repaint(stage.travel ?? 0, stage.delta ?? 0);
+        repaint(stage.travel ?? 0, stage.delta ?? 0, stage.endProgress??0);
         return;
       }
       lines.visible = mode === 2;

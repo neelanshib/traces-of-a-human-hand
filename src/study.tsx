@@ -1,3 +1,4 @@
+import {ending} from "./ending";
 import { choices, extend, natural, spring, clamp } from "./drape";
 import { rhythm } from "./weave";
 import { lensDefaults, weaveEnd } from "./lens";
@@ -182,6 +183,13 @@ function Lab() {
   clothRef.current = cloth;
   const stats = useRef<HTMLDivElement>(null);
   const travelRef = useRef(0);
+ const [finish,setFinish]=useState(ending)
+ const finishRef=useRef(finish);finishRef.current=finish
+ const endRef=useRef(0),progressBar=useRef<HTMLInputElement>(null),endText=useRef<HTMLOutputElement>(null)
+ const endPixels=()=>Math.round(innerHeight*finishRef.current.distance/100)
+ const endingStart=()=>document.documentElement.scrollHeight-innerHeight-endPixels()
+ const seekEnd=(u:number)=>{scrub(null);window.scrollTo(0,endingStart()+endPixels()*u)}
+
   const [glass, setGlass] = useState(lensDefaults);
   const glassRef = useRef(glass);
   glassRef.current = glass;
@@ -189,7 +197,7 @@ function Lab() {
     readLens = useRef<HTMLDivElement>(null);
   const scrollLimit = () =>
     weaveEnd(
-      document.documentElement.scrollHeight - innerHeight,
+      endingStart(),
       innerHeight,
       glassRef.current,
     );
@@ -241,7 +249,7 @@ function Lab() {
     scroll();
     const retain = () => {
       size = innerWidth + ":" + innerHeight;
-      if (state.current.position >= 600 && glassRef.current.explore)
+      if(endRef.current>0)seekEnd(endRef.current);else if (state.current.position >= 600 && glassRef.current.explore)
         window.scrollTo(
           0,
           scrollLimit() +
@@ -320,18 +328,18 @@ function Lab() {
   React.useLayoutEffect(() => {
     document.body.style.setProperty(
       "--weaving-distance",
-      timing.distance * timing.multiplier +
+      finish.distance+timing.distance * timing.multiplier +
         (glass.explore ? glass.distance : 0) +
         "dvh",
     );
-    if (position >= 600 && glass.explore)
+    if(endRef.current>0)seekEnd(endRef.current);else if (position >= 600 && glass.explore)
       window.scrollTo(
         0,
         scrollLimit() +
           (travelRef.current * innerHeight * glass.distance) / 100,
       );
     else if (position > 100) go(position);
-  }, [timing.distance, timing.multiplier, glass.distance, glass.explore]);
+  }, [timing.distance, timing.multiplier, glass.distance, glass.explore,finish.distance]);
   const [settings, configure] = useState(loom),
     [preset, selectDraft] = useState<keyof typeof patterns>(figured),
     [right, reverse] = useState(false),
@@ -646,6 +654,14 @@ function Lab() {
             )
           : 0;
       travelRef.current = travel;
+ const rawEnd=a.weaving>=100?clamp((scrollY-endingStart())/Math.max(1,endPixels())):0
+ const endProgress=a.simple?Math.round(rawEnd*4)/4:rawEnd
+ const advancing=endRef.current!==rawEnd
+ endRef.current=rawEnd
+ if((advancing||a.dirty)&&progressBar.current&&endText.current){
+ progressBar.current.value=String(rawEnd*100)
+ endText.current.value=(100*rawEnd).toFixed(1)+"%"
+ }
       const completion = rhythm(
         a.weaving / 100,
         0,
@@ -658,13 +674,13 @@ function Lab() {
         o,
         a.simple || iteration >= 0,
       );
-      const moving = travel !== previousTravel || delta !== lastDelta;
+      const moving = advancing||travel !== previousTravel || delta !== lastDelta;
       const changed = a.dirty || moving;
       const dt = now - stamp;
       stamp = now;
       previousTravel = travel;
       lastDelta = delta;
-      if (moving && !a.dirty) view.settle(travel, delta);
+      if (moving && !a.dirty) view.settle(travel, delta,endProgress);
       if (changed && stats.current)
         stats.current.textContent =
           (completion * 100).toFixed(1) +
@@ -773,7 +789,7 @@ function Lab() {
           (iteration < 0 || testingCloth) &&
           textile
             ? {
-                cloth: a.simple ? { ...o, amplitude: 0.42 } : o,
+                finale:finishRef.current,endProgress,cloth: a.simple ? { ...o, amplitude: 0.42 } : o,
                 travel,
                 delta,
                 zoom: g.zoom,
@@ -1214,7 +1230,7 @@ function Lab() {
                   configure(loom);
                   setTiming(tempo);
                   setEffects(choreography);
-                  changeCloth(natural);
+                  setFinish(ending);changeCloth(natural);
                   setGlass(lensDefaults);
                   setProbe({
                     lock: false,
@@ -1258,6 +1274,16 @@ function Lab() {
                 onChange={() => letter(!textOn)}
               />
             </label>
+            <h3>Ending Sequence</h3>
+<label>Ending progress<input ref={progressBar} type="range" min="0" max="100" step=".1" onChange={e=>seekEnd(+e.target.value/100)}/><output ref={endText}/></label>
+<div>{[0,25,50,75,90,100].map(v=><button key={v} onClick={()=>seekEnd(v/100)}>{v}% ending</button>)}<button onClick={()=>setFinish(ending)}>Reset ending</button></div>
+{fields({
+distance:["Ending distance (vh)",80,400,5],reveal:["Edge reveal duration",.21,.35,.01],
+length:["Loose length",1,2,.02],variation:["Length variation",0,.4,.01],gravity:["Gravity",.5,2,.05],sag:["Sag",0,2,.05],spacing:["Initial spacing",.8,1.2,.01],tension:["Tension",0,1,.05],depth:["Depth variation",0,2,.05],
+onset:["Segregation onset",.21,.4,.01],separation:["Group separation",.8,1.3,.01],timing:["Movement timing",.6,1.4,.02],curve:["Trajectory curvature",0,2,.05],crossing:["Depth separation",0,2,.05],stagger:["Movement stagger",0,.16,.01],
+wind:["Winding onset",.44,.62,.01],speed:["Winding speed",.55,1.8,.05],acceleration:["Winding acceleration",.7,2,.05],core:["Core radius",.06,.25,.01],angle:["Angle variation",.3,1.6,.05],density:["Layer density",.35,.85,.01],irregular:["Shape irregularity",0,.075,.005],tail:["Trailing length",.1,.38,.01],
+ivoryX:["Ivory X",.24,.45,.005],ivoryY:["Ivory Y",.45,.8,.005],blueX:["Indigo X",.55,.76,.005],blueY:["Indigo Y",.45,.8,.005],size:["Relative size",.85,1.15,.01],offset:["Depth offset",0,1,.05],framing:["Camera framing",.7,1.25,.01],settle:["Settling duration",.06,.18,.01]
+},finish,setFinish)}
             <h3>Cloth Physics</h3>
             <div ref={stats} />
             <div>
