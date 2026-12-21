@@ -37,6 +37,15 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | continuity | add26dc | Keeps aligned warp samples and surface fibres below the local tension wave. 63 tests passed. | C352yfit |
 | lens | 5639221 | Within the Weave adds a registered detail camera and optional exploration. 74 tests passed. | CK9tlUvV |
 | drape | a910079 | Natural Cotton adds shared folds, damped settling, finite picks and reversible edge reveal. 84 tests passed. | CHH_onEr |
+| cotton-c | 5803cfe | Isolated comparison and benchmark fixture from drape. | BIpmW2C7 |
+| cotton-d | 495c1b0 | Initial migration shader. Failed browser compilation, retained for provenance. | Byk5WZfE |
+| cotton-e | 942e53c | Initial directional shader. Same compilation issue. | DK6SJo1f |
+| cotton-f | 2e58599 | Corrected shader separator and introduced ribbon flyaways and fraying. | DnGQXs9L |
+| cotton-d-preview | 63c3192 | Corrected D shader separator. Served under cotton-d. | BBBwVuJX |
+| cotton-e-preview | fde5510 | Corrected E shader separator. Served under cotton-e. | CKlS9BPL |
+| cotton-g | 1a8ce80 | Higher local fibre detail, crossing shadows, calibrated lint, lens and benchmark. | C-Hz8KZ_ |
+
+Open http://127.0.0.1:5180/?cotton for the two historical endpoints or /cotton-g/ for all five models in the same calibrated scene. Each preview passed 84 inherited tests and built locally. The initial D and E tags are archival only. To recreate the D and E previews use their -preview tags in the cotton-d and cotton-e directories. Build C through F with npm run build -- --base=./ for relative photo URLs. G sets the relative base automatically. See COTTON.md in G for reference credits, defaults and measured browser costs. The fixed frame is a lab fixture and leaves drape and ending independent.
 
 The viewer pairs .lab-versions/lens and .lab-versions/drape on their respective experiment branches. Use Open for full width. H or double tap toggles controls. Highlight ID shows the original curve, midpoint path, target and horizontal displacement. The clean view hides diagnostics. Reduced motion switches directly to warp at the midpoint, then to half and full cloth.
 
