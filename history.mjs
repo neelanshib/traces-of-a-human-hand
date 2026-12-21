@@ -41,6 +41,7 @@ const versions = [
  ['narrative-cotton','B · Photographic Cotton','Original narrative · lab preset 2 · procedural lens'],
  ['narrative-photo-lens','C · Generated Reference lens','Photographic Cotton · registered lens only'],
  ['narrative-cotton-controls','C · Photographic Cotton final','Registered lens · original controls with lab defaults'],
+ ['narrative-winding','Connected winding','Retained textile edge · curved feeds · reversible hand-wound layers'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -75,8 +76,8 @@ for(const [id] of versions){
    pages.set('/'+id+'/assets/'+asset,[js?'text/javascript':'text/css',js?readFileSync(join(root,'assets',asset)):readFileSync(join(root,'assets',asset),'utf8').replaceAll('/assets/','/'+id+'/assets/')])
  }
 }
-for(const file of readdirSync('.lab-versions/cotton-review')){
- if(file==='index.html'||file.endsWith('.jpg'))pages.set('/cotton-review/'+(file==='index.html'?'':file),[file==='index.html'?'text/html':'image/jpeg',readFileSync('.lab-versions/cotton-review/'+file)])
+for(const review of ['cotton-review','winding-review'])for(const file of readdirSync('.lab-versions/'+review)){
+ if(file==='index.html'||file.endsWith('.jpg'))pages.set('/'+review+'/'+(file==='index.html'?'':file),[file==='index.html'?'text/html':'image/jpeg',readFileSync('.lab-versions/'+review+'/'+file)])
 }
 const options=versions.map(([id,name])=>`<option value="${id}">${id} · ${name}</option>`).join('')
 pages.set('/', ['text/html',`<!doctype html><html lang="en"><meta charset="utf-8">
