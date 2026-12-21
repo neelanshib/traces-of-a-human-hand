@@ -341,6 +341,13 @@ function Lab() {
       );
     else if (position > 100) go(position);
   }, [timing.distance, timing.multiplier, glass.distance, glass.explore,finish.distance]);
+  useEffect(()=>{
+    if(!query.has("ending")) return
+    const fraction=Number(query.get("ending"))/100
+    if(!Number.isFinite(fraction))return
+    const frame=requestAnimationFrame(()=>seekEnd(clamp(fraction)))
+    return ()=>cancelAnimationFrame(frame)
+  },[])
   const [settings, configure] = useState(loom),
     [preset, selectDraft] = useState<keyof typeof patterns>(figured),
     [right, reverse] = useState(false),
@@ -1279,10 +1286,10 @@ function Lab() {
 <label>Ending progress<input ref={progressBar} type="range" min="0" max="100" step=".1" onChange={e=>seekEnd(+e.target.value/100)}/><output ref={endText}/></label>
 <div>{[0,25,50,75,90,100].map(v=><button key={v} onClick={()=>seekEnd(v/100)}>{v}% ending</button>)}<button onClick={()=>setFinish(ending)}>Reset ending</button></div>
 {fields({
-distance:["Ending distance (vh)",80,400,5],reveal:["Edge reveal duration",.21,.35,.01],
+distance:["Ending distance (vh)",80,400,5],reveal:["Edge reveal duration",.08,.25,.01],
 length:["Loose length",1,2,.02],variation:["Length variation",0,.4,.01],gravity:["Gravity",.5,2,.05],sag:["Sag",0,2,.05],spacing:["Initial spacing",.8,1.2,.01],tension:["Tension",0,1,.05],depth:["Depth variation",0,2,.05],
-onset:["Segregation onset",.21,.4,.01],separation:["Group separation",.8,1.3,.01],timing:["Movement timing",.6,1.4,.02],curve:["Trajectory curvature",0,2,.05],crossing:["Depth separation",0,2,.05],stagger:["Movement stagger",0,.16,.01],
-wind:["Winding onset",.44,.62,.01],speed:["Winding speed",.55,1.8,.05],acceleration:["Winding acceleration",.7,2,.05],core:["Core radius",.06,.25,.01],angle:["Angle variation",.3,1.6,.05],density:["Layer density",.35,.85,.01],irregular:["Shape irregularity",0,.075,.005],tail:["Trailing length",.1,.38,.01],
+onset:["Segregation onset",.09,.22,.01],separation:["Group separation",.8,1.3,.01],timing:["Movement timing",.6,1.4,.02],curve:["Trajectory curvature",0,2,.05],crossing:["Depth separation",0,2,.05],stagger:["Movement stagger",0,.16,.01],
+wind:["Winding onset",.27,.52,.01],speed:["Winding speed",.55,1.8,.05],acceleration:["Winding acceleration",.7,2,.05],core:["Core radius",.06,.25,.01],angle:["Angle variation",.3,1.6,.05],density:["Layer density",.35,.85,.01],irregular:["Shape irregularity",0,.075,.005],tail:["Trailing length",.1,.38,.01],
 ivoryX:["Ivory X",.24,.45,.005],ivoryY:["Ivory Y",.45,.8,.005],blueX:["Indigo X",.55,.76,.005],blueY:["Indigo Y",.45,.8,.005],size:["Relative size",.85,1.15,.01],offset:["Depth offset",0,1,.05],framing:["Camera framing",.7,1.25,.01],settle:["Settling duration",.06,.18,.01]
 },finish,setFinish)}
             <h3>Cloth Physics</h3>

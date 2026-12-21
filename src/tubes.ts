@@ -1,6 +1,6 @@
 import {referenceLens} from './referenceLens'
 import {cottonPass} from './photographic'
-import {ending,framingEnd,phase,type Ending} from "./ending"
+import {ending,framingEnd,type Ending} from "./ending"
 import {winding} from "./winding"
 import { region, textilePoint, type Lens } from "./lens.ts";
 import { beat } from "./weave.ts";
@@ -116,11 +116,12 @@ const bend = `
  }
  yarnPosition=bendCotton(yarnPosition,objectNormal,dye);
  }
- if(windingPass&&attached>0.){
+ if(windingPass&&attached>float(row)){
+ float attachWeight=1.-smoothstep(0.,.16,position.y);
  vec3 n0=objectNormal,d0=dye;
  vec3 bent=bendCotton(yarnPosition,objectNormal,dye);
- yarnPosition=mix(yarnPosition,bent,attached);
- objectNormal=normalize(mix(n0,objectNormal,attached));dye=mix(d0,dye,attached);
+ yarnPosition=mix(yarnPosition,bent,attachWeight);
+ objectNormal=normalize(mix(n0,objectNormal,attachWeight));dye=mix(d0,dye,attachWeight);
  }
  fibre=vec4(center.w,angle,phase,plies==1?1.:dot(arm,radial));
 `;
@@ -230,22 +231,24 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     vertexColors: true,
     depthWrite: false,
   });
+  const hem={value:1e9}
   strand.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...clothSurface.uniforms,
       roll: uniforms.roll,
       field: uniforms.field,
-      woven: uniforms.woven,
+      woven: uniforms.woven,hem,
     });
     shader.vertexShader =
       deform +
-      "uniform vec4 roll;uniform vec3 field;uniform bool woven;\n" +
+      "uniform vec4 roll;uniform vec3 field;uniform bool woven;uniform float hem;varying float pastHem;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
- vec3 transformed=position;
+ vec3 transformed=position;pastHem=woven?-position.y-hem:-1.;
  if(woven){vec3 normalCotton=vec3(0.,0.,1.); vec3 tint=vec3(1.);transformed=bendCotton(transformed,normalCotton,tint); }`,
       );
+    shader.fragmentShader="varying float pastHem;\n"+shader.fragmentShader.replace("#include <clipping_planes_fragment>","#include <clipping_planes_fragment>\nif(pastHem>0.)discard;")
   };
   const coords = new T.BufferAttribute(
     new Float32Array(world.length * (3 * n + 12) * 36),
@@ -723,7 +726,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
           stage.progress === 1 && d.rows.length * d.pitch > d.height + 0.01;
         const basic = sheet!;
         const finish=stage.finale??ending
-        const plan=finished&&!diag?balls.prepare(d.width,d.height,finish):undefined
+        const plan=finished&&!diag?balls.prepare(d.width,d.height,finish,width/2):undefined
         repaint = (t, delta,p) => {
           let shot:ReturnType<typeof framingEnd>|undefined
           clothSurface.update(stage, o, t, delta, width);
@@ -780,14 +783,15 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
                 6,
             );
           }
-          if(!shot||p<finish.reveal)cotton.render(renderer,scene,selected,mesh,d.diameter)
-          else renderer.clear()
+          hem.value=shot?shot.edge:1e9
+          cotton.render(renderer,scene,selected,mesh,d.diameter)
+
           if(shot&&plan&&o.yarns){
             lamp.copy(key);ambient.copy(fill);ballFill.copy(cotton.fill)
             balls.update(plan,p,finish,shot,s,plies,mode===2)
             uniforms.paths.value=balls.paths;uniforms.transport.value=balls.frames
             uniforms.n.value=samples;uniforms.woven.value=false;uniforms.windingPass.value=true
-            uniforms.attached.value=1-phase(p,finish.reveal,finish.reveal+.14)
+            uniforms.attached.value=p<finish.wind?world.length:2
             renderer.autoClear=false
             cotton.render(renderer,balls.scene,selected,balls.mesh,d.diameter)
             renderer.autoClear=true
