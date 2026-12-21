@@ -35,6 +35,8 @@ const versions = [
  ['cotton-atlas','Generated cotton','AI macro sample · registered full weave'],
  ['cotton-light','Colour and light','Current, Rich Indigo and Photographic Cotton · synchronised lighting study'],
  ['cotton-hybrid','Hybrid Photographic Cotton','Live fibres · fold registration · progressive weaving'],
+ ['narrative-original','Original narrative','Preserved complete ending · original camera and material'],
+ ['narrative-hybrid','Hybrid Photographic Narrative','Full scroll · live yarns · photographic folds and lens · paired winding'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -47,7 +49,7 @@ for(const [id] of versions){
      pages.set('/'+id+'/exports/'+file,[file.endsWith('.png')?'image/png':'application/json',readFileSync(join(root,'exports',file))])
    }
  }
- if(id.startsWith('cotton-')) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
+ if(id.startsWith('cotton-')||id.startsWith('narrative-')) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  if(['pullback','poster','tactile','weave','indigo','choreography','textile','tempo','continuity','lens','drape'].includes(id)) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  const html=readFileSync(join(root,'index.html'),'utf8')
  pages.set('/'+id+'/', ['text/html',html.replaceAll('"/assets/', '"/'+id+'/assets/')])

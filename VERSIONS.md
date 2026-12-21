@@ -48,6 +48,12 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | cotton-atlas | b747caa | Generated 1254 square diamond sample and full 3745 × 4096 texture bake. Matched all 124,740 crossing centres. 87 tests passed. | C1KgViw3 |
 | cotton-light | 7604d1a | Two-dye A/B/C lighting comparison, measured swatches, depth contacts, matched photo lens and drape controls. 87 tests passed. | 1F05xzpi |
 | cotton-hybrid | a620f9f | Live yarn relief, deformable reference, progressive weaving and paired lens. 87 tests passed. | DmqhzOEP |
+| narrative-original | 1551501 | Complete experiment/ending snapshot from a910079 plus the four working ending files. Original framing retained. 84 tests passed. | NPz5qKAg |
+| narrative-hybrid | a23d7a5 | Hybrid Photographic Narrative. 87 tests passed including three responsive registration tests. | BJT-mSK5 |
+
+Open http://127.0.0.1:5180/narrative-hybrid/ or http://127.0.0.1:5180/narrative-original/ for the full scroll. H toggles controls. Use ?clean for the unobstructed hybrid or ?edit for the original development tools. No approved non-default values were supplied. All photographic options default on. The original camera, timing and physics parameters remain in the snapshot. The hybrid translates the ending centres from draft to viewport coordinates to keep both balls in frame.
+
+The lab diamond crop supplies yarn relief and an atlas for settled crossings. Live picks acquire the atlas 1.5 to 8.5 rows behind the reed. The original cloth and lens share the same rest coordinates. A check against the exported 330 × 378 draft found zero mismatched crossing classes. Browser checks covered the hero, weaving, magnified folds and winding result. Reused fibres, baked micro-shadows, lens softness and visible winding cores remain experimental. Mobile performance was not measured.
 
 Open http://127.0.0.1:5180/cotton-hybrid/?hybrid for the matched material tests. See COTTON.md in cotton-hybrid for the 7× measurements and registration limits.
 
