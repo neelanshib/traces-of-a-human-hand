@@ -31,6 +31,7 @@ const versions = [
  ['cotton-e','Directional light','Tangent scattering · occlusion'],
  ['cotton-f','Exterior fibres','Instanced loops · hair · fraying'],
  ['cotton-g','Macro cotton','Final lab · synchronized C–G · live 7× lens'],
+ ['cotton-photo','Photographic Magnification','Completed draft · registered photograph · A/B/C lens'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -38,6 +39,11 @@ pages.set('/density/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions
 pages.set('/hero/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/hero/dist/THREE-LICENSE.txt')])
 for(const [id] of versions){
  const root=join('.lab-versions',id,'dist')
+ if(id==='cotton-photo'){
+   for(const file of readdirSync(join(root,'exports'))){
+     pages.set('/'+id+'/exports/'+file,[file.endsWith('.png')?'image/png':'application/json',readFileSync(join(root,'exports',file))])
+   }
+ }
  if(id.startsWith('cotton-')) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  if(['pullback','poster','tactile','weave','indigo','choreography','textile','tempo','continuity','lens','drape'].includes(id)) pages.set('/'+id+'/THREE-LICENSE.txt',['text/plain',readFileSync(join(root,'THREE-LICENSE.txt'))])
  const html=readFileSync(join(root,'index.html'),'utf8')
@@ -87,7 +93,7 @@ for(const [i,initial] of pair.entries()){
   panel.querySelector('small').textContent=note
   const frame=panel.querySelector('iframe')
   frame.title=name
-  frame.src=panel.querySelector('a').href='/'+id+'/'
+  frame.src=panel.querySelector('a').href='/'+id+'/'+(id==='cotton-photo'?'?photo':'')
  }
  select.onchange()
 }

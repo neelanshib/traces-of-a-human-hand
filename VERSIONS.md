@@ -44,6 +44,9 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | cotton-d-preview | 63c3192 | Corrected D shader separator. Served under cotton-d. | BBBwVuJX |
 | cotton-e-preview | fde5510 | Corrected E shader separator. Served under cotton-e. | CKlS9BPL |
 | cotton-g | 1a8ce80 | Higher local fibre detail, crossing shadows, calibrated lint, lens and benchmark. | C-Hz8KZ_ |
+| cotton-photo | b54af46 | Photographic Magnification in the isolated lab. 330 ends × 378 picks, 3745 × 4096 pattern and neutral render, 2048 square detail, registration controls and local image lens. 86 tests passed. All exported crossing centres matched. | CWnq06gP |
+
+Open http://127.0.0.1:5180/cotton-photo/?photo to load a photograph locally. The reference exports, shader defaults and registration instructions are in the cotton-photo worktree. Lens C stays unavailable until import. No user photograph or alignment overrides are saved.
 
 Open http://127.0.0.1:5180/?cotton for the two historical endpoints or /cotton-g/ for all five models in the same calibrated scene. Each preview passed 84 inherited tests and built locally. The initial D and E tags are archival only. To recreate the D and E previews use their -preview tags in the cotton-d and cotton-e directories. Build C through F with npm run build -- --base=./ for relative photo URLs. G sets the relative base automatically. See COTTON.md in G for reference credits, defaults and measured browser costs. The fixed frame is a lab fixture and leaves drape and ending independent.
 
