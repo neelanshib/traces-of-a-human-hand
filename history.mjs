@@ -42,6 +42,7 @@ const versions = [
  ['narrative-photo-lens','C · Generated Reference lens','Photographic Cotton · registered lens only'],
  ['narrative-cotton-controls','C · Photographic Cotton final','Registered lens · original controls with lab defaults'],
  ['narrative-winding','Connected winding','Retained textile edge · curved feeds · reversible hand-wound layers'],
+ ['narrative-sequential','Sequential winding','Individual loops · staggered take-up · two retained warp ends'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
