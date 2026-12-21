@@ -2,7 +2,7 @@ import {clamp,smooth} from "./drape.ts"
 export const ending={
  distance:200,length:1.48,variation:.18,gravity:1,sag:1,spacing:1,tension:.64,depth:1,
  onset:.15,separation:1,timing:1,curve:1,crossing:1,stagger:.065,
- wind:.35,speed:1,acceleration:1.45,core:.12,angle:1,density:.62,irregular:.035,tail:.28,
+ wind:.21,speed:1,acceleration:1.45,core:.12,angle:1,density:.62,irregular:.035,tail:.28,
  ivoryX:.36,ivoryY:.665,blueX:.64,blueY:.595,size:1,offset:.52,framing:1,settle:.1,reveal:.15
 }
 export type Ending=typeof ending
@@ -48,7 +48,10 @@ export function framingEnd(plan:Plan,p:number,o:Ending,edge:number,initialTop:nu
  const strip=.195-.058*reveal+.04*portrait+.021*finish
  const top=mix(initialTop,edge-h*strip/zoom,reveal)
  const progress=clamp((p-o.wind)/(1-o.settle*.5-o.wind))
- const rate=progress**(o.acceleration/o.speed)
+ // Spend more of the early gathering interval laying down the inner turns.
+ // Keep the existing acceleration at onset and the same final turn count.
+ const volume=progress**(o.acceleration/o.speed)
+ const rate=volume/(.17+.83*volume)
  // Ease the last outer turns without a velocity discontinuity.
  const k=clamp((rate-.84)/.16)
  const wound=rate+.16*k*k*(1-k)
@@ -132,8 +135,15 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  const h=plan.height/cam.zoom,w=plan.width/cam.zoom,c=cam.centers[e.side]
  const count=plan.counts[e.side],span=sp.turns/count
  const start=o.onset+e.tilt*o.stagger*.65
- const group=phase(p,start,o.wind+.015*e.r)**o.timing
- const lift=phase(p,o.reveal*.45+e.r*.035,o.wind)
+ const gathered=o.onset+.20
+ const group=e.connector?phase(p,o.onset,o.wind):phase(p,start,gathered+.015*e.r)**o.timing
+ const lift=phase(p,o.reveal*.45+e.r*.035,gathered)
+ // Only the next few ends turn back into loops. Waiting ends hang in
+ // separate lanes until the rolling surface is ready to receive them.
+ const rank=e.rank/Math.max(1,count-1)
+ const duration=.053+.024*e.tilt
+ const begin=rank*(1-duration)
+ const ready=phase(cam.wound+.082*phase(p,o.onset,o.wind),begin,begin+.065)
  const bend=Math.min(h,w)*o.sag*(1.25-o.tension*.65)/o.gravity
  const lane=(e.slot+.5)/count-.5,sign=e.side?1:-1
  const width=Math.min(w*.32,h*.47)*o.spacing
@@ -146,14 +156,19 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
   const wave=Math.sin(t*4.7+e.seed)*.045+e.drift*.19
   const x=e.x+t*t*(bend*wave*(.14+.86*lift)+(e.x-plan.center)*(o.spacing-1))
   const y=cam.edge+mix(e.l,h*(.72+.12*e.r),phase(p,.12,.255))*t*(1-.017*t*o.gravity)
-  const a=t*(3.92+1.18*e.tilt+.54*Math.sin(family+fall*3))
+  const a=t*(3.48+.82*e.tilt+.36*Math.sin(family+fall*3))
   const curl=Math.sin(a)*slack
   const loop={
-   x:c.x+width*(lane*1.09+(.165*sweep+e.drift*.14)*curl+.11*Math.sin(family*2.5+e.tilt)*t*t),
+   x:c.x+width*(lane*1.09+(.115*sweep+e.drift*.085)*curl+.06*Math.sin(family*2.5+e.tilt)*t*t),
    y:cam.edge+h*(.092+.042*e.tilt)*t+bend*((1-Math.cos(a))*.117*slack+.071*Math.sin(Math.PI*t))*(1-.35*fall),
    z:h*o.depth*(e.drift*.07*t+.064*curl*o.crossing)}
   const initial={x:x+lift*(1-group)*bend*.08*Math.sin(t*5+lane*6)*t,y,z:e.drift*h*.09*o.depth*t}
-  return blend(initial,e.connector?sp.feed(t):loop,group)
+  if(e.connector)return blend(initial,sp.feed(t),group)
+  const hanging={
+   x:c.x+width*(lane*1.09+(.04*sweep+.033*e.drift)*Math.sin(t*3.6)),
+   y:cam.edge+h*(.29+.09*e.r-.11*fall)*t,
+   z:h*o.depth*e.drift*.07*t}
+  return blend(initial,blend(hanging,loop,ready),group)
  }
  if(e.connector){
   const extent=Math.min(span,sp.head)
@@ -162,11 +177,8 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  }
  // Advance by deposited volume. Earlier turns remain in the rolling frame
  // rather than revolving once per incoming turn.
- const rank=e.rank/(count-1)
- const duration=.073+.039*e.tilt
- const begin=rank*(1-duration)
  const take=phase(cam.wound,begin,begin+duration)
- const approach=phase(cam.wound+.06*phase(p,o.wind-.04,o.wind),begin,begin+.06)
+ const approach=phase(cam.wound+.038*phase(p,o.wind-.04,o.wind),begin,begin+.038)
  const split=(1-take)/(1+take*3)
  const outer=(e.rank+1)*span
  function wrap(u:number){
