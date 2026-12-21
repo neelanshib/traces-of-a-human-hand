@@ -50,6 +50,9 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | cotton-hybrid | a620f9f | Live yarn relief, deformable reference, progressive weaving and paired lens. 87 tests passed. | DmqhzOEP |
 | narrative-original | 1551501 | Complete experiment/ending snapshot from a910079 plus the four working ending files. Original framing retained. 84 tests passed. | NPz5qKAg |
 | narrative-hybrid | a23d7a5 | Hybrid Photographic Narrative. 87 tests passed including three responsive registration tests. | BJT-mSK5 |
+| narrative-navigation | 8b98ed4 | Hybrid Photographic Narrative with frame-synchronised jumps. 87 tests passed. Verified repeated jumps from winding to hero, balls, folds, warp and hero. | B_lxRSqh |
+
+The latest interactive version is http://127.0.0.1:5180/narrative-navigation/ with the same material defaults.
 
 Open http://127.0.0.1:5180/narrative-hybrid/ or http://127.0.0.1:5180/narrative-original/ for the full scroll. H toggles controls. Use ?clean for the unobstructed hybrid or ?edit for the original development tools. No approved non-default values were supplied. All photographic options default on. The original camera, timing and physics parameters remain in the snapshot. The hybrid translates the ending centres from draft to viewport coordinates to keep both balls in frame.
 

@@ -37,6 +37,7 @@ const versions = [
  ['cotton-hybrid','Hybrid Photographic Cotton','Live fibres · fold registration · progressive weaving'],
  ['narrative-original','Original narrative','Preserved complete ending · original camera and material'],
  ['narrative-hybrid','Hybrid Photographic Narrative','Full scroll · live yarns · photographic folds and lens · paired winding'],
+ ['narrative-navigation','Hybrid Photographic Narrative · revised jumps','Frame-synchronised stage navigation · same materials and choreography'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
