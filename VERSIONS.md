@@ -47,6 +47,9 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | cotton-photo | b54af46 | Photographic Magnification in the isolated lab. 330 ends × 378 picks, 3745 × 4096 pattern and neutral render, 2048 square detail, registration controls and local image lens. 86 tests passed. All exported crossing centres matched. | CWnq06gP |
 | cotton-atlas | b747caa | Generated 1254 square diamond sample and full 3745 × 4096 texture bake. Matched all 124,740 crossing centres. 87 tests passed. | C1KgViw3 |
 | cotton-light | 7604d1a | Two-dye A/B/C lighting comparison, measured swatches, depth contacts, matched photo lens and drape controls. 87 tests passed. | 1F05xzpi |
+| cotton-hybrid | a620f9f | Live yarn relief, deformable reference, progressive weaving and paired lens. 87 tests passed. | DmqhzOEP |
+
+Open http://127.0.0.1:5180/cotton-hybrid/?hybrid for the matched material tests. See COTTON.md in cotton-hybrid for the 7× measurements and registration limits.
 
 Open http://127.0.0.1:5180/cotton-light/?tones for the lighting study and http://127.0.0.1:5180/cotton-light/?photo for generated magnification. Browser checks covered key isolation, reference switching, loose yarn, ball, fold scrolling and lens calibration. See COTTON.md in cotton-light for registration limitations.
 
