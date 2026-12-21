@@ -20,12 +20,18 @@ for(const [W,H,N] of [[1338,901,330],[1920,1080,330],[768,1024,220],[390,844,115
     const f=s.feed(1),a=s.coil(s.head)
     assert.ok(Math.hypot(f.x-a.x,f.y-a.y,f.z-a.z)<1e-6)
     assert.equal(s.feed(0).y,edge)
-    if(p<=ending.wind){
-     for(const e of plan.tracks.filter(e=>e.side===side)){
-      const g=gather(e,plan,p,ending,cam,s)
-      assert.equal(g(0).y,edge)
-      if(p===ending.wind)assert.ok(Math.abs(g(.8).x-s.feed(.8).x)<1e-6)
-     }
+    const tracks=plan.tracks.filter(e=>e.side===side)
+    const paths=tracks.map(e=>gather(e,plan,p,ending,cam,s))
+    assert.equal(tracks.filter(e=>e.connector).length,1)
+    assert.equal(new Set(paths.map(g=>g.get(.76).x)).size,tracks.length)
+    if(!p)paths.forEach(g=>assert.equal(g.get(0).y,edge))
+    if(p>=.95)assert.equal(paths.filter(g=>g.split>0).length,1)
+    if(p===.75)assert.ok(paths.some(g=>g.split===0)&&paths.some(g=>g.split===1))
+    for(const [i,g] of paths.entries()){
+     if(tracks[i].connector)assert.equal(g.get(0).y,edge)
+     const q=g.get(g.split),r=g.get(Math.max(0,g.split-1e-7))
+     assert.ok(Math.hypot(q.x-r.x,q.y-r.y,q.z-r.z)<.01)
+     signature.push(g.get(.33),q)
     }
     const b=[Infinity,Infinity,-Infinity,-Infinity]
     const steps=Math.max(1,Math.ceil(s.head*64))
@@ -48,3 +54,25 @@ for(const [W,H,N] of [[1338,901,330],[1920,1080,330],[768,1024,220],[390,844,115
   stages.forEach(check);stages.reverse().forEach(check)
  })
 }
+
+test('Independent take-up never releases a retained end or loses a row at 0.5% intervals',()=>{
+ const plan=planEnds(Array.from({length:120},(_,id)=>({id,indigo:id%2===1,seed:id*1.34,x:id*10,d:9})),1200,800,ending)
+ const previous=plan.tracks.map(()=>1)
+ const stops=new Set()
+ for(let step=0;step<=200;step++){
+  const p=step/200,cam=framingEnd(plan,p,ending,1200,600,1)
+  const rolls=[0,1].map(i=>spool(plan,cam,i,ending,p))
+  for(const e of plan.tracks){
+   const g=gather(e,plan,p,ending,cam,rolls[e.side])
+   if(e.connector||!step)assert.equal(g.get(0).y,1200)
+   if(!e.connector){
+    assert.ok(g.split<=previous[e.id])
+    if(previous[e.id]&&!g.split)stops.add(step)
+    previous[e.id]=g.split
+   }
+   for(const t of [0,g.split,.62,1])assert.ok(Object.values(g.get(t)).every(Number.isFinite))
+  }
+ }
+ assert.ok(stops.size>45)
+ assert.equal(previous.filter(Boolean).length,2)
+})

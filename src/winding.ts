@@ -23,14 +23,11 @@ export function winding(world:World,layers:Layers,material:T.MeshStandardMateria
  function prepare(w:number,h:number,o:Ending,center:number){
   return planEnds(world.map((r,i)=>({id:r.id,seed:layers[i].seed,indigo:r.indigo,x:r.warpX,d:layers[i].projected})),w,h,o,center)
  }
- const axisEnds=[new T.Vector3(),new T.Vector3()]
- const arc=[0,0],point=new T.Vector3(),last=new T.Vector3()
+ const point=new T.Vector3(),last=new T.Vector3()
  const projected=[new T.Box2(),new T.Box2()]
  function update(plan:Plan,p:number,o:Ending,camera:CameraEnd,s:Parameters&DyeOverride,plies:number,fuzz:boolean){
   const basis=frames.image.data as unknown as Float32Array
   const spools=[0,1].map(i=>spool(plan,camera,i,o,p))
-  const winding=p>=o.wind
-  const merge=phase(p,o.wind-o.stagger-.03,o.wind)
   let v=0,row=0
   shadows.forEach((a,i)=>{
    projected[i].makeEmpty()
@@ -39,34 +36,27 @@ export function winding(world:World,layers:Layers,material:T.MeshStandardMateria
    a.visible=plan.counts[i]>0
    a.scale.set(3.6*r,.6*r,1);a.material.uniforms.strength.value=.74*phase(camera.wound,0,.12)
   })
-  function emit(e:Plan["tracks"][number],get:(t:number)=>{x:number,y:number,z:number},wrap:boolean){
+  function emit(e:Plan["tracks"][number]){
    const side=e.side,sp=spools[side],c=camera.centers[side]
+   const {get,split,attachment}=gather(e,plan,p,o,camera,sp)
+   const l=layers[row],d=e.d,seed=e.seed
    const base=row++*(steps+3)*4
-   const l=layers[side],d=e.d+(sp.d-e.d)*merge
-   // Interpolate the ply angle over the short arc as the bundle closes.
-   // Raw yarn seeds can differ by thousands of complete rotations.
-   const delta=Math.atan2(Math.sin(l.seed-e.seed),Math.cos(l.seed-e.seed))
-   const seed=merge===1?l.seed:e.seed+delta*merge
    applyDye(color,e.indigo,l.colour,s)
-   let length=wrap?arc[side]:camera.edge+10-camera.wound*sp.d*24
+   let length=camera.edge+10-camera.wound*sp.d*24
    for(let i=0;i<=steps;i++){
     const a=get(i/steps),j=base+i*4
     point.set(a.x,-a.y,a.z)
     if(i)length+=point.distanceTo(last)
     last.copy(point)
     data[j]=a.x;data[j+1]=-a.y;data[j+2]=a.z;data[j+3]=length
-    if(wrap){
+    if(i/steps>=split&&split<1){
      const x=.5+(a.x-plan.center)*camera.zoom/plan.width,y=(a.y-camera.top)*camera.zoom/plan.height
      const b=projected[side]
      b.min.x=Math.min(b.min.x,x);b.min.y=Math.min(b.min.y,y)
      b.max.x=Math.max(b.max.x,x);b.max.y=Math.max(b.max.y,y)
     }
    }
-   arc[side]=length
-   if(wrap)axis.copy(axisEnds[side])
-   else axis.set(1,0,0)
-   // Transport the cross-section along the polyline, carrying the last
-   // orientation into the next texture row of the very same strand.
+   axis.set(1,0,0)
    for(let i=0;i<=steps;i++){
     const j=base+i*4,a=Math.max(base,j-4),b=Math.min(j+4,base+4*steps)
     tangent.set(data[b]-data[a],data[b+1]-data[a+1],data[b+2]-data[a+2]).normalize()
@@ -88,27 +78,13 @@ export function winding(world:World,layers:Layers,material:T.MeshStandardMateria
      }
     }
    }
-   axisEnds[side].copy(axis)
-   data.set([d,seed,2*Math.PI*l.twist/Math.max(8,l.physical*4.2),0,color.r,color.g,color.b,1],base+4*(steps+1))
+   data.set([d,seed,2*Math.PI*l.twist/Math.max(8,l.physical*4.2),0,color.r,color.g,color.b,attachment],base+4*(steps+1))
   }
-  if(!winding){
-   for(const e of plan.tracks)emit(e,gather(e,plan,p,o,camera,spools[e.side]),false)
-  }else{
-   // The first two rows remain the feeds. Reuse the other rows in
-   // four-turn sections. Only the deposited prefix of each curve exists.
-   const leaders=spools.map((_,side)=>plan.tracks.find(e=>e.side===side))
-   spools.forEach((sp,i)=>{const leader=leaders[i];if(leader)emit(leader,sp.feed,false)})
-   spools.forEach((sp,i)=>{
-    const leader=leaders[i]
-    if(!leader)return
-    for(let n=sp.head;n>1e-6;n-=4){
-     const span=Math.min(4,n)
-     emit(leader,t=>sp.coil(n-span*t),true)
-    }
-    const pad=sp.d*camera.zoom
-    projected[i].expandByVector(new T.Vector2(pad/plan.width,pad/plan.height))
-   })
-  }
+  for(const e of plan.tracks)emit(e)
+  spools.forEach((sp,i)=>{
+   const pad=sp.d*camera.zoom
+   projected[i].expandByVector(new T.Vector2(pad/plan.width,pad/plan.height))
+  })
   shape.instanceCount=row*plies
   lint.setDrawRange(0,v);hair.visible=fuzz;dots.needsUpdate=colors.needsUpdate=paths.needsUpdate=frames.needsUpdate=true
  }

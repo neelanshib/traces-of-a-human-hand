@@ -21,8 +21,17 @@ export function planEnds(ends:End[],width:number,height:number,o:Ending,center=w
   const side=+e.indigo,r=noise(e.seed),l=height*o.length*(1+o.variation*(2*r-1))
   volumes[side]+=l*e.d**2
   squares[side]+=e.d**2
-  return {...e,side,r,l,slot:counts[side]++,tilt:noise(e.seed+22),drift:noise(e.seed+3)-.5}
+  return {...e,side,r,l,rank:0,connector:false,slot:counts[side]++,tilt:noise(e.seed+22),drift:noise(e.seed+3)-.5}
  })
+ for(const side of [0,1]){
+  const group=tracks.filter(e=>e.side===side)
+  const x=center+width*(side?.25:-.225)
+  const keeper=group.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]
+  if(!keeper)continue
+  keeper.connector=true
+  const order=(e:typeof keeper)=>-Math.abs((e.slot+.5)/counts[side]-.5)+e.drift*.079
+  group.filter(e=>e!==keeper).sort((a,b)=>order(a)-order(b)).forEach((e,i)=>e.rank=i)
+ }
  const diameters=squares.map((a,i)=>Math.sqrt(a/Math.max(1,counts[i])))
  const radii=volumes.map((v,i)=>Math.cbrt(.1875*v/o.density)*(i?1:o.size))
  const portrait=phase(height/width,.72,1.7)
@@ -77,8 +86,7 @@ export function spool(plan:Plan,cam:CameraEnd,side:number,o:Ending,p:number){
  const head=cam.wound*turns
  // Evaluate in the rolling frame. Separate deposited length from visible
  // angular motion so a wheel event cannot alias hundreds of wrap angles.
- function windDirection(turn:number){
-  const behind=turn-head
+ function windDirection(turn:number,behind=turn-head){
   return direction(behind+cam.wound*32,side,o.angle,behind+cam.wound*(side?4.2:5.3))
  }
  const U=windDirection(head)
@@ -89,9 +97,9 @@ export function spool(plan:Plan,cam:CameraEnd,side:number,o:Ending,p:number){
  const radial={x:sign*Math.cos(yaw)*Math.cos(tilt),y:-Math.sin(yaw)*Math.cos(tilt),z:Math.sin(tilt)}
  const tangent={x:sign*Math.sin(yaw),y:Math.cos(yaw),z:0}
  const binormal=cross(radial,tangent)
- function coil(turn:number){
-  const a=windDirection(turn)
-  const layer=turn-head+cam.wound*6
+ function coil(turn:number,behind=turn-head){
+  const a=windDirection(turn,behind)
+  const layer=behind+cam.wound*6
   const r=c.radius*Math.sqrt((turn+o.core)/(turns+o.core))*
    (1+o.irregular*(.62*Math.sin(layer*12.63)+.38*Math.cos(layer*19.08)))
   const x=dot(a,U)*r,y=dot(a,V)*r,z=-dot(a,normal)*r
@@ -115,24 +123,72 @@ export function spool(plan:Plan,cam:CameraEnd,side:number,o:Ending,p:number){
  return {feed,coil,head,turns,d,tip,radius:c.radius*Math.sqrt((head+o.core)/(turns+o.core))}
 }
 
-export function gather(e:Plan['tracks'][number],plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:ReturnType<typeof spool>){
+type Track=Plan['tracks'][number]
+const blend=(a:Point,b:Point,t:number)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)})
+
+// A row follows one physical yarn from the hem to its own interval of turns.
+// Only the two retained warp ends continue feeding the outside layer.
+export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:ReturnType<typeof spool>){
+ const h=plan.height/cam.zoom,w=plan.width/cam.zoom,c=cam.centers[e.side]
+ const count=plan.counts[e.side],span=sp.turns/count
  const start=o.onset+e.tilt*o.stagger*.65
- const end=o.wind-(1-e.r)*o.stagger*.48
- const bundle=phase(p,start,end)**o.timing
- const release=phase(p,o.reveal*.52+e.r*.035,end)
- const h=plan.height/cam.zoom,w=plan.width/cam.zoom
+ const group=phase(p,start,o.wind+.015*e.r)**o.timing
+ const lift=phase(p,o.reveal*.45+e.r*.035,o.wind)
  const bend=Math.min(h,w)*o.sag*(1.25-o.tension*.65)/o.gravity
- const loose=phase(p,0,o.reveal)
- return (t:number)=>{
-  const dest=sp.feed(t)
-  const sway=Math.sin(t*4.7+e.seed)*.045+e.drift*.19
-  const x=e.x+t*t*(bend*sway*(.14+.86*loose)+(e.x-plan.center)*(o.spacing-1))
+ const lane=(e.slot+.5)/count-.5,sign=e.side?1:-1
+ const width=Math.min(w*.32,h*.47)*o.spacing
+ // Neighbouring ends share a sweep, with distinct depths and return arcs.
+ const family=Math.floor((lane+.5)*9)
+ const sweep=sign*Math.sin(4.2*family+e.side+.83)
+ const slack=(.69+.19*Math.sin(1.69*family+e.side)+.32*e.r)*o.curve
+ const fall=phase(cam.wound,0,.92)
+ function loose(t:number){
+  const wave=Math.sin(t*4.7+e.seed)*.045+e.drift*.19
+  const x=e.x+t*t*(bend*wave*(.14+.86*lift)+(e.x-plan.center)*(o.spacing-1))
   const y=cam.edge+mix(e.l,h*(.72+.12*e.r),phase(p,.12,.255))*t*(1-.017*t*o.gravity)
-  const bendIn=smooth(bundle+(1-bundle)*release*t*t)
-  const q=mix(bundle,bendIn,t)
-  const arch=t*(1-t)*2.4*(1-release)*release
-  return {x:mix(x,dest.x,q)+arch*o.curve*bend*(e.drift*.58+.09*Math.sin(e.seed+6*t)),
-   y:mix(y,dest.y,release)+arch*h*.13*e.r,
-   z:mix(e.drift*h*.09*o.depth*t,dest.z,release)+arch*h*.21*e.drift*o.crossing}
+  const a=t*(3.92+1.18*e.tilt+.54*Math.sin(family+fall*3))
+  const curl=Math.sin(a)*slack
+  const loop={
+   x:c.x+width*(lane*1.09+(.165*sweep+e.drift*.14)*curl+.11*Math.sin(family*2.5+e.tilt)*t*t),
+   y:cam.edge+h*(.092+.042*e.tilt)*t+bend*((1-Math.cos(a))*.117*slack+.071*Math.sin(Math.PI*t))*(1-.35*fall),
+   z:h*o.depth*(e.drift*.07*t+.064*curl*o.crossing)}
+  const initial={x:x+lift*(1-group)*bend*.08*Math.sin(t*5+lane*6)*t,y,z:e.drift*h*.09*o.depth*t}
+  return blend(initial,e.connector?sp.feed(t):loop,group)
  }
+ if(e.connector){
+  const extent=Math.min(span,sp.head)
+  const split=1-.62*extent/(extent+1)
+  return {split,attachment:1,get:(t:number)=>t<=split?loose(t/split):sp.coil(sp.head-extent*(t-split)/(1-split))}
+ }
+ // Advance by deposited volume. Earlier turns remain in the rolling frame
+ // rather than revolving once per incoming turn.
+ const rank=e.rank/(count-1)
+ const duration=.073+.039*e.tilt
+ const begin=rank*(1-duration)
+ const take=phase(cam.wound,begin,begin+duration)
+ const approach=phase(cam.wound+.06*phase(p,o.wind-.04,o.wind),begin,begin+.06)
+ const split=(1-take)/(1+take*3)
+ const outer=(e.rank+1)*span
+ function wrap(u:number){
+  const turn=outer-u*span
+  const q=sp.coil(turn,turn-sp.turns)
+  const tuck=(1-phase(u,0,.09))*phase(take,.82,1)+phase(u,.91,1)
+  return blend(q,c,tuck*Math.min(.45,1.75*e.d/Math.max(e.d,c.radius*Math.sqrt(outer/sp.turns))))
+ }
+ const tip=wrap(0),next=wrap(.0001)
+ const back=unit({x:tip.x-next.x,y:tip.y-next.y,z:tip.z-next.z})
+ const arm=Math.min(.08*h,.67*c.radius*Math.sqrt(outer/sp.turns))
+ const handle={x:tip.x+arm*back.x,y:tip.y+arm*back.y,z:tip.z+arm*back.z}
+ const root=loose(0),elbow=loose(.44)
+ // Pull the free end along the remaining slack, then bury it in the roll.
+ function get(t:number){
+  if(t>=split&&take>0)return wrap(take*(t-split)/(1-split))
+  const u=take+(1+take*3)*t
+  const a=loose(u)
+  if(!approach)return a
+  const m=blend(elbow,handle,u)
+  const incoming=blend(blend(blend(root,elbow,u),m,u),blend(m,blend(handle,tip,u),u),u)
+  return blend(a,incoming,approach)
+ }
+ return {split,attachment:1-phase(take,0,.12),get}
 }

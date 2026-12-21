@@ -22,7 +22,7 @@ const vertex =
 uniform highp sampler2D paths,alignedPaths;
 uniform vec4 localRows,localGrid;uniform float contactBias;
 uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
-uniform int alignedN,alignedSteps;uniform bool windingPass;uniform highp sampler2D transport;uniform float attached;
+uniform int alignedN,alignedSteps;uniform bool windingPass;uniform highp sampler2D transport;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 uniform vec4 roll;
@@ -116,8 +116,8 @@ const bend = `
  }
  yarnPosition=bendCotton(yarnPosition,objectNormal,dye);
  }
- if(windingPass&&attached>float(row)){
- float attachWeight=1.-smoothstep(0.,.16,position.y);
+ if(windingPass&&dataAt(row,2).w>0.){
+ float attachWeight=dataAt(row,2).w*(1.-smoothstep(0.,.16,position.y));
  vec3 n0=objectNormal,d0=dye;
  vec3 bent=bendCotton(yarnPosition,objectNormal,dye);
  yarnPosition=mix(yarnPosition,bent,attachWeight);
@@ -190,7 +190,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     stamp = "";
   const clothSurface = createSurface(scene);
   const uniforms = {
-    windingPass:{value:false},transport:{value:paths},attached:{value:0},...clothSurface.uniforms,
+    windingPass:{value:false},transport:{value:paths},...clothSurface.uniforms,
     localRows: { value: new T.Vector4() },
     localGrid: { value: new T.Vector4(0, 0, 0, 0) },
     contactBias: { value: 1 },
@@ -791,7 +791,6 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
             balls.update(plan,p,finish,shot,s,plies,mode===2)
             uniforms.paths.value=balls.paths;uniforms.transport.value=balls.frames
             uniforms.n.value=samples;uniforms.woven.value=false;uniforms.windingPass.value=true
-            uniforms.attached.value=p<finish.wind?world.length:2
             renderer.autoClear=false
             cotton.render(renderer,balls.scene,selected,balls.mesh,d.diameter)
             renderer.autoClear=true
