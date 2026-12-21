@@ -66,5 +66,5 @@ export function winding(world:World,layers:Layers,material:T.MeshStandardMateria
  }
  lint.setDrawRange(0,v);hair.visible=fuzz;dots.needsUpdate=colors.needsUpdate=paths.needsUpdate=frames.needsUpdate=true
  }
- return {scene,paths,frames,update,prepare,dispose(){for(const s of shadows){s.geometry.dispose();s.material.dispose()}shape.dispose();paths.dispose();frames.dispose();lint.dispose()}}
+ return {scene,mesh,paths,frames,update,prepare,dispose(){for(const s of shadows){s.geometry.dispose();s.material.dispose()}shape.dispose();paths.dispose();frames.dispose();lint.dispose()}}
 }

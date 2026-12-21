@@ -1,3 +1,4 @@
+import {cottonPass} from './photographic'
 import {ending,framingEnd,phase,type Ending} from "./ending"
 import {winding} from "./winding"
 import { region, textilePoint, type Lens } from "./lens.ts";
@@ -212,18 +213,8 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     metalness: 0,
     side: T.DoubleSide,
   });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader =
-      vertex +
-      shader.vertexShader
-        .replace("#include <beginnormal_vertex>", bend)
-        .replace("#include <begin_vertex>", "vec3 transformed=yarnPosition;");
-    shader.fragmentShader =
-      shade +
-      shader.fragmentShader.replace("#include <color_fragment>", surface);
-  };
-
+  const cotton=cottonPass(material,uniforms,vertex,bend,shade,surface,key,fill)
+  scene.add(cotton.fill)
   // Orthographic view sees only the front half of each ply.
   const geometry = grid(384, 6),
     distant = grid(width < 700 ? 192 : 240, 4);
@@ -271,7 +262,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
   const samples=width<700?192:256
   const balls=winding(world,layers,material,grid(samples,8,true),samples,strand)
   const lamp=key.clone(),ambient=fill.clone()
-  balls.scene.add(lamp,ambient)
+  balls.scene.add(lamp,ambient,cotton.fill.clone())
   const gl = renderer.getContext();
   let local: T.WebGLRenderer | undefined,
     patch: ReturnType<typeof grid> | undefined,
@@ -390,7 +381,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
         uniforms.contactBias.value = o.contact;
         uniforms.detail.value = detail * o.bias;
         uniforms.fuzziness.value = fuzz * o.fibres;
-        local.render(scene, eye);
+        cotton.render(local,scene,eye,mesh,d.diameter);
       } finally {
         mesh.geometry = original;
         uniforms.localGrid.value.x = 0;
@@ -403,7 +394,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     flush() {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     },
-    dispose() {balls.dispose();
+    dispose() {balls.dispose();cotton.dispose();
       patch?.dispose();
       clothSurface.dispose();
       local?.dispose();
@@ -441,10 +432,6 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       // translating only Y to keep the top supports above the frame.
       camera.position.set(0, height * (1 - 1 / s.zoom) * 0.5, 2200);
       camera.updateProjectionMatrix();
-      key.intensity = s.power;
-      fill.intensity = s.ambient;
-      const phi = (s.direction * Math.PI) / 180;
-      key.position.set(-Math.cos(phi), Math.sin(phi), 0.81);
       const plies = mode === 0 ? 1 : s.plies;
       let submitted = 0;
       const margin = 80,
@@ -454,7 +441,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       uniforms.detail.value = s.detail;
       uniforms.shadowAmount.value = s.shadow;
       uniforms.fuzziness.value = mode === 2 ? s.density / 55 : 0;
-      material.roughness = s.roughness;
+
       uniforms.woven.value = !!stage;
       const full =
         diagnostics?.full ||
@@ -787,7 +774,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
                 6,
             );
           }
-          if(!shot||p<finish.reveal)renderer.render(scene,selected)
+          if(!shot||p<finish.reveal)cotton.render(renderer,scene,selected,mesh,d.diameter)
           else renderer.clear()
           if(shot&&plan&&o.yarns){
             lamp.copy(key);ambient.copy(fill)
@@ -796,7 +783,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
             uniforms.n.value=samples;uniforms.woven.value=false;uniforms.windingPass.value=true
             uniforms.attached.value=1-phase(p,finish.reveal,finish.reveal+.14)
             renderer.autoClear=false
-            renderer.render(balls.scene,selected)
+            cotton.render(renderer,balls.scene,selected,balls.mesh,d.diameter)
             renderer.autoClear=true
             uniforms.n.value=knots;uniforms.paths.value=texture
             uniforms.woven.value=true;uniforms.windingPass.value=false
@@ -813,7 +800,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
       active.instanceCount = submitted * plies;
       uniforms.paths.value = paths;
       uniforms.n.value = n;
-      renderer.render(scene, camera);
+      cotton.render(renderer,scene,camera,mesh,s.diameter);
     },
   };
 }
