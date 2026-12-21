@@ -45,6 +45,10 @@ Run `node history.mjs` from the main checkout and visit http://127.0.0.1:5180/ f
 | cotton-e-preview | fde5510 | Corrected E shader separator. Served under cotton-e. | CKlS9BPL |
 | cotton-g | 1a8ce80 | Higher local fibre detail, crossing shadows, calibrated lint, lens and benchmark. | C-Hz8KZ_ |
 | cotton-photo | b54af46 | Photographic Magnification in the isolated lab. 330 ends × 378 picks, 3745 × 4096 pattern and neutral render, 2048 square detail, registration controls and local image lens. 86 tests passed. All exported crossing centres matched. | CWnq06gP |
+| cotton-atlas | b747caa | Generated 1254 square diamond sample and full 3745 × 4096 texture bake. Matched all 124,740 crossing centres. 87 tests passed. | C1KgViw3 |
+| cotton-light | 7604d1a | Two-dye A/B/C lighting comparison, measured swatches, depth contacts, matched photo lens and drape controls. 87 tests passed. | 1F05xzpi |
+
+Open http://127.0.0.1:5180/cotton-light/?tones for the lighting study and http://127.0.0.1:5180/cotton-light/?photo for generated magnification. Browser checks covered key isolation, reference switching, loose yarn, ball, fold scrolling and lens calibration. See COTTON.md in cotton-light for registration limitations.
 
 Open http://127.0.0.1:5180/cotton-photo/?photo to load a photograph locally. The reference exports, shader defaults and registration instructions are in the cotton-photo worktree. Lens C stays unavailable until import. No user photograph or alignment overrides are saved.
 

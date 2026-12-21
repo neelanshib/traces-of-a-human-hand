@@ -32,6 +32,8 @@ const versions = [
  ['cotton-f','Exterior fibres','Instanced loops · hair · fraying'],
  ['cotton-g','Macro cotton','Final lab · synchronized C–G · live 7× lens'],
  ['cotton-photo','Photographic Magnification','Completed draft · registered photograph · A/B/C lens'],
+ ['cotton-atlas','Generated cotton','AI macro sample · registered full weave'],
+ ['cotton-light','Colour and light','Current, Rich Indigo and Photographic Cotton · synchronised lighting study'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
@@ -39,7 +41,7 @@ pages.set('/density/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions
 pages.set('/hero/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/hero/dist/THREE-LICENSE.txt')])
 for(const [id] of versions){
  const root=join('.lab-versions',id,'dist')
- if(id==='cotton-photo'){
+ if(['cotton-photo','cotton-atlas','cotton-light'].includes(id)){
    for(const file of readdirSync(join(root,'exports'))){
      pages.set('/'+id+'/exports/'+file,[file.endsWith('.png')?'image/png':'application/json',readFileSync(join(root,'exports',file))])
    }
@@ -93,7 +95,7 @@ for(const [i,initial] of pair.entries()){
   panel.querySelector('small').textContent=note
   const frame=panel.querySelector('iframe')
   frame.title=name
-  frame.src=panel.querySelector('a').href='/'+id+'/'+(id==='cotton-photo'?'?photo':'')
+  frame.src=panel.querySelector('a').href='/'+id+'/'+(id==='cotton-light'?'?tones':['cotton-photo','cotton-atlas'].includes(id)?'?photo':'')
  }
  select.onchange()
 }
