@@ -21,7 +21,7 @@ import { initial, identify, projectLayers, type Parameters } from "./spatial";
 import "./style.css";
 import { frames, type Framing } from "./framing";
 import "./hero.css";
-import {copy,narrative} from "./narrative";
+import {copy,cues,narrative} from "./narrative";
 import "./narrative.css";
 const frameFields: Record<keyof Framing, [string, number, number, number]> = {
   width: ["Clear width (%)", 40, 76, 1],
@@ -959,15 +959,14 @@ function Lab() {
         a.feel.cursorSize,
         readLens.current,
       );
-      const active=cue.current(a.progress,a.weaving,travel,rawEnd,lensInput.exploring(),g.enabled)
-      if(story.current){
-        const node=story.current
-        if(node.dataset.act!==active){
-          node.dataset.leaving=active==="none" ? node.dataset.act??"" : ""
-          node.dataset.act=active
+      const cueState=cue.current(a.progress,a.weaving,travel,rawEnd,lensInput.exploring(),g.enabled,now,a.simple)
+      const node=story.current
+      if(node){
+        if(node.dataset.act!==cueState.active)node.dataset.act=cueState.active
+        if(node.dataset.leaving!==cueState.leaving){
+          node.style.setProperty("--out",(a.simple?cues.reducedMs:cueState.quick?cues.quickMs:cues.fadeMs)+"ms")
+          node.dataset.leaving=cueState.leaving
         }
-        // Cut off any pending exit on a jump into active weaving or winding.
-        if(((a.weaving>0&&a.weaving<100)||rawEnd>0)&&active==="none"&&node.dataset.leaving!=="ending"&&node.dataset.leaving)node.dataset.leaving=""
       }
       frame = requestAnimationFrame(loop);
     }
@@ -1088,7 +1087,7 @@ function Lab() {
         ref={overlay}
         style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
       />
-      {textOn && <div ref={story} className="story" data-reduced={simple}>
+      {textOn && <div ref={story} className="story" data-reduced={simple} style={{"--caption-in":cues.focusMs+"ms","--caption-delay":cues.detailDelayMs+"ms"} as React.CSSProperties}>
         <main
           ref={title}
           className="hero"
