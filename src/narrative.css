@@ -34,6 +34,8 @@
  position:fixed; right:max(var(--margin),env(safe-area-inset-right));
  bottom:max(var(--margin),env(safe-area-inset-bottom));
  text-align:right; color:#fff3df; text-shadow:var(--contour);
+ /* Diffuse the combined letter shadows beyond the tight inner contour. */
+ filter:drop-shadow(0 0 7px #000e) drop-shadow(0 1px 12px #000c);
  font:500 clamp(28px,2.4vw,36px)/1.15 Melodrama,serif;
 }
 .whisper :is(h2,p) { margin:0; font:inherit;  }
