@@ -24,18 +24,24 @@
  display:contents;
  --in:2s; --out:.9s; --blur:14px; --soft:10px; --near:1.04; --far:.98;
  --margin:44px; --ink:#efe4d2; --muted:#c9bdac;
- --contour:0 0 4px #ffeacf29,0 0 1px #100c09,0 0 1.5px #100c09,
-  0 0 2px #100c09,0 1px 3px #100c09,0 0 4px #100c09,0 0 5px #100c09e6;
+ /* Keep separation attached to glyphs even across bright, moving warp ends. */
+ --edge:#0e0906;
+ --contour:0 0 3px #ffe7bd40,
+  -1.5px 0 1px var(--edge),1.5px 0 1px var(--edge),
+  0 -1.5px 1px var(--edge),0 1.5px 1px var(--edge),
+  -2px -2px 2px var(--edge),2px -2px 2px var(--edge),
+  -2px 2px 2px var(--edge),2px 2px 2px var(--edge),
+  0 1px 4px var(--edge),0 0 5px var(--edge),0 0 6px #ffe4b826;
  pointer-events:none;
 }
 .story .whisper {
  position:fixed; right:max(var(--margin),env(safe-area-inset-right));
  bottom:max(var(--margin),env(safe-area-inset-bottom));
- text-align:right; color:var(--ink); text-shadow:var(--contour);
+ text-align:right; color:#fff3df; text-shadow:var(--contour);
  font:500 clamp(28px,2.4vw,36px)/1.15 Melodrama,serif;
 }
-.whisper :is(h2,p) { margin:0; font:inherit; -webkit-text-stroke:2px #130f0cef; paint-order:stroke fill }
-.whisper.detail p {margin-top:.6em; font:400 clamp(14px,1.12vw,16px)/1.45 Satoshi,sans-serif}
+.whisper :is(h2,p) { margin:0; font:inherit; -webkit-text-stroke:3px var(--edge); paint-order:stroke fill }
+.whisper.detail p {-webkit-text-stroke-width:2px; margin-top:.6em; font:400 clamp(14px,1.12vw,16px)/1.45 Satoshi,sans-serif}
 .story .closing h2 span {display:inline-block}
 .story :is(.hero > *, .whisper > *, .closing small, .closing span, .closing p) {
  opacity:0; transform:scale(var(--near)); filter:blur(var(--blur));
@@ -44,7 +50,10 @@
 .story .whisper > * {transform-origin:right bottom}
 .story .closing :is(small,span,p) {transform-origin:left center}
 .story .hero p {--delay:.4s}
-.story .detail p {--delay:.29s}
+.story .detail p {--delay:.18s}
+@media (prefers-reduced-motion:no-preference) {
+ .story[data-reduced="false"] .whisper {--in:.8s; --blur:8px; --near:1.015}
+}
 .story .closing span {--delay:.25s}
 .story .closing span:last-child {--delay:.6s}
 .story .closing p {--delay:.96s}

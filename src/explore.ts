@@ -31,11 +31,20 @@ export function explorer(
     key = false;
     hover = false;
   };
-  let moved=false
+  let moved=false,readingX=NaN,readingY=NaN
   const move = (e: PointerEvent) => {
     if (e.pointerType === "touch" || !e.isPrimary) return;
     if (settings().freeze && placed) return;
-    if(e.type==="pointermove")moved=true
+    // A wheel event can dispatch a stationary pointermove. Only count
+    // deliberate lens travel towards dismissal, including slow movement.
+    if(!Number.isFinite(readingX)||e.type==="pointerenter"){
+      readingX=e.clientX
+      readingY=e.clientY
+    }else if(Math.hypot(e.clientX-readingX,e.clientY-readingY)>12){
+      moved=true
+      readingX=e.clientX
+      readingY=e.clientY
+    }
     placed = true;
     if (e.type === "pointermove") muted = false;
     if (!hover || touch) {
