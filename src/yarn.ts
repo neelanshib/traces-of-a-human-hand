@@ -37,8 +37,8 @@ function strip(rope: World[number], c: Settings) {
           (0.12 * ridge + 0.24 * grain - 0.12 * Math.max(0, -ridge) ** 4);
       const offset = (y * 16 + x) * 4;
       for (let j = 0; j < 3; j++) {
-        const light = rope.indigo ? c.brightness * (0.42 + 0.115 * j) : 0;
-        pixels.data[offset + j] = (rgb[j] + light) * relief;
+        const gain = rope.indigo ? 2 ** ((c.brightness - 62) / 160) : 1;
+        pixels.data[offset + j] = rgb[j] * gain * relief;
       }
       pixels.data[offset + 3] =
         255 * Math.min(1, (1 - Math.abs(u)) * (5 + ridge + grain));

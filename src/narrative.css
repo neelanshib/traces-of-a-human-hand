@@ -1,0 +1,82 @@
+.closing {
+  position:fixed; left:5.6vw; top:49%; transform:translateY(-50%);
+  color:#efe4d2; pointer-events:none; width:41vw; text-align:left;
+
+}
+.closing > * {margin:0}
+.closing small { display:block; font:500 clamp(9px,.82vw,15px) Satoshi; letter-spacing:.21em }
+.closing h2 { font:500 min(5.13vw,10dvh)/1.04 Melodrama; letter-spacing:-.033em; margin:.49em 0 .42em; white-space:nowrap }
+.closing p { font:400 clamp(13px,1.19vw,24px)/1.5 Satoshi; color:#c9bdac; text-wrap:balance }
+@media (aspect-ratio < 1/1) {
+ .closing { left:7vw; width:86vw; top:4.9dvh; transform:none }
+ .closing h2 { font-size:min(10.3vw,7.15dvh); margin:.36em 0 }
+ .closing p { font-size:min(3.8vw,2.1dvh); max-width:67vw }
+ .closing small { font-size:min(2.5vw,1.6dvh) }
+}
+
+
+@media (3/5 <= aspect-ratio < 1/1) {
+ .closing h2 {font-size:min(8.45vw,6.35dvh)}
+ .closing p {max-width:53vw; font-size: min(2.65vw,1.95dvh)}
+}
+
+.story {
+ display:contents;
+ --in:2s; --out:.9s; --blur:14px; --soft:10px; --near:1.04; --far:.98;
+ --margin:44px; --ink:#efe4d2; --muted:#c9bdac;
+ /* Keep separation attached to glyphs even across bright, moving warp ends. */
+ --contour:0 0 1.5px #000,0 1px 2px #000,0 0 3px #000,
+  0 0 4px #000,0 0 5px #000,0 1px 6px #000,
+  0 0 8px #000,0 0 10px #000e,0 1px 13px #000c;
+ pointer-events:none;
+}
+.story .whisper {
+ position:fixed; right:max(var(--margin),env(safe-area-inset-right));
+ bottom:max(var(--margin),env(safe-area-inset-bottom));
+ text-align:right; color:#fff3df; text-shadow:var(--contour);
+ /* Diffuse the combined letter shadows beyond the tight inner contour. */
+ filter:drop-shadow(0 0 7px #000e) drop-shadow(0 1px 12px #000c);
+ font:500 clamp(28px,2.4vw,36px)/1.15 Melodrama,serif;
+}
+.whisper :is(h2,p) { margin:0; font:inherit;  }
+.whisper.detail p { margin-top:.6em; font:400 clamp(14px,1.12vw,16px)/1.45 Satoshi,sans-serif}
+.story .closing h2 span {display:inline-block}
+.story :is(.hero > *, .whisper > *, .closing small, .closing span, .closing p) {
+ opacity:0; transform:scale(var(--near)); filter:blur(var(--blur));
+ transform-origin:center; pointer-events:none;
+}
+.story .whisper > * {transform-origin:right bottom}
+.story .closing :is(small,span,p) {transform-origin:left center}
+.story .hero p {--delay:.4s}
+.story .detail p {--delay:var(--caption-delay)}
+@media (prefers-reduced-motion:no-preference) {
+ .story[data-reduced="false"] .whisper {--in:var(--caption-in); --blur:8px; --near:1.015}
+}
+.story .closing span {--delay:.25s}
+.story .closing span:last-child {--delay:.6s}
+.story .closing p {--delay:.96s}
+.story[data-act="hero"] .hero > *,
+.story[data-act="gesture"] .gesture > *,
+.story[data-act="detail"] .detail > *,
+.story[data-act="ending"] .closing :is(small,span,p) {
+ opacity:1; transform:scale(1); filter:blur(0);
+ transition-property:opacity,filter,transform; transition-duration:var(--in); transition-timing-function:cubic-bezier(.19,.68,.25,1); transition-delay:var(--delay,0s);
+ @starting-style {opacity:0; transform:scale(var(--near));filter:blur(var(--blur))}
+}
+.story[data-leaving="hero"] .hero > *,
+.story[data-leaving="gesture"] .gesture > *,
+.story[data-leaving="detail"] .detail > *,
+.story[data-leaving="ending"] .closing :is(small,span,p) {
+ opacity:0; transform:scale(var(--far)); filter:blur(var(--soft));
+ transition-property:opacity,filter,transform;transition-duration:var(--out);transition-timing-function:ease-in-out;
+}
+@media(max-width:760px){
+ .story {--margin:22px}
+ .story .whisper {font-size:clamp(22px,6vw,27px)}
+}
+.story[data-reduced="true"] {--in:.12s;--out:.12s;--near:1;--far:1;--blur:0px;--soft:0px}
+.story[data-reduced="true"] * {--delay:0s!important}
+@media(prefers-reduced-motion:reduce){
+ .story {--in:.12s;--out:.12s;--near:1;--far:1;--blur:0px;--soft:0px}
+ .story * {--delay:0s!important}
+}
