@@ -47,6 +47,7 @@ const versions = [
  ['narrative-direct','Direct winding','Individual curves from the hem to the winding layers'],
  ['narrative-editorial','Editorial still life','Longer curved ends · live draped corner · portrait and desktop framing'],
  ['narrative-focus','Narrative typography','Timed focus · contour shadows · lens-aware cues · staggered ending'],
+ ['narrative-reading','Caption clarity','Stronger letter contours · longer reading windows · stationary cursor fix'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
