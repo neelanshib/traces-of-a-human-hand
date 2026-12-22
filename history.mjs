@@ -49,6 +49,7 @@ const versions = [
  ['narrative-focus','Narrative typography','Timed focus · contour shadows · lens-aware cues · staggered ending'],
  ['narrative-reading','Caption clarity','Stronger letter contours · longer reading windows · stationary cursor fix'],
  ['narrative-timed','Timed captions','Five focused seconds · sequential fades · soft black glow'],
+ ['narrative-glow','Wider glow','Soft black falloff behind intermediate captions'],
 ]
 const pages=new Map()
 pages.set('/materials/THREE-LICENSE.txt',['text/plain',readFileSync('.lab-versions/materials/dist/THREE-LICENSE.txt')])
