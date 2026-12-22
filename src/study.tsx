@@ -186,6 +186,7 @@ function Lab() {
   const travelRef = useRef(0);
  const [finish,setFinish]=useState(ending)
  const finishRef=useRef(finish);finishRef.current=finish
+ const closing=useRef<HTMLElement>(null)
  const endRef=useRef(0),progressBar=useRef<HTMLInputElement>(null),endText=useRef<HTMLOutputElement>(null)
  const endPixels=()=>Math.round(innerHeight*finishRef.current.distance/100)
  const endingStart=()=>document.documentElement.scrollHeight-innerHeight-endPixels()
@@ -666,6 +667,10 @@ function Lab() {
  const endProgress=a.simple?Math.round(rawEnd*4)/4:rawEnd
  const advancing=endRef.current!==rawEnd
  endRef.current=rawEnd
+ if(closing.current&&(advancing||a.dirty)){
+  closing.current.style.setProperty("--finish",String(endProgress))
+  closing.current.dataset.visible=String(endProgress>.855)
+ }
  if((advancing||a.dirty)&&progressBar.current&&endText.current){
  progressBar.current.value=String(rawEnd*100)
  endText.current.value=(100*rawEnd).toFixed(1)+"%"
@@ -1075,6 +1080,11 @@ function Lab() {
         ref={overlay}
         style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
       />
+      {textOn && <section className="closing" ref={closing}>
+        <small>TRACES OF A HUMAN HAND</small>
+        <h2>The hand leaves.<br/>The trace remains.</h2>
+        <p>Held within every fibre, every crossing, every weave.</p>
+      </section>}
       {textOn && (
         <main
           ref={title}

@@ -298,3 +298,30 @@ canvas[aria-keyshortcuts] {
 .tools canvas {
   touch-action: pan-y;
 }
+
+.closing {
+  position:fixed; left:5.6vw; top:49%; transform:translateY(-50%);
+  color:#efe4d2; pointer-events:none; width:41vw; text-align:left;
+  visibility:hidden;
+}
+.closing > * {
+  --show:clamp(0,calc((var(--finish,0) - var(--at)) * 16),1);
+  opacity:var(--show);
+  transform:translateY(calc((1 - var(--show)) * 12px));
+  margin:0;
+}
+.closing small { --at:.855; display:block; font:500 clamp(9px,.82vw,15px) Satoshi; letter-spacing:.21em }
+.closing h2 { --at:.895; font:500 min(5.13vw,10dvh)/1.04 Melodrama; letter-spacing:-.033em; margin:.49em 0 .42em; white-space:nowrap }
+.closing p { --at:.935; font:400 clamp(13px,1.19vw,24px)/1.5 Satoshi; color:#dacdbb; text-wrap:balance }
+@media (aspect-ratio < 1/1) {
+ .closing { left:7vw; width:86vw; top:4.9dvh; transform:none }
+ .closing h2 { font-size:min(10.3vw,7.15dvh); margin:.36em 0 }
+ .closing p { font-size:min(3.8vw,2.1dvh); max-width:67vw }
+ .closing small { font-size:min(2.5vw,1.6dvh) }
+}
+
+.closing[data-visible="true"] {visibility:visible}
+@media (3/5 <= aspect-ratio < 1/1) {
+ .closing h2 {font-size:min(8.45vw,6.35dvh)}
+ .closing p {max-width:53vw; font-size: min(2.65vw,1.95dvh)}
+}

@@ -22,7 +22,7 @@ const vertex =
 uniform highp sampler2D paths,alignedPaths;
 uniform vec4 localRows,localGrid;uniform float contactBias;
 uniform vec4 seam; // last crossing knot, subdivisions, first aligned ring, total rings
-uniform int alignedN,alignedSteps;uniform bool windingPass;uniform highp sampler2D transport;
+uniform int alignedN,alignedSteps;uniform bool windingPass;uniform mat4 clothPose,clothInverse;uniform highp sampler2D transport;
 uniform float twist,detail;uniform bool woven;
 uniform int plies,n;
 uniform vec4 roll;
@@ -119,7 +119,9 @@ const bend = `
  if(windingPass&&dataAt(row,2).w>0.){
  float attachWeight=dataAt(row,2).w*(1.-smoothstep(0.,.16,position.y));
  vec3 n0=objectNormal,d0=dye;
- vec3 bent=bendCotton(yarnPosition,objectNormal,dye);
+ // Sample the moving hem in cloth coordinates, then rotate its offset back.
+ vec3 localPoint=(clothInverse*vec4(yarnPosition,1.)).xyz;
+ vec3 bent=(clothPose*vec4(bendCotton(localPoint,objectNormal,dye),1.)).xyz;
  yarnPosition=mix(yarnPosition,bent,attachWeight);
  objectNormal=normalize(mix(n0,objectNormal,attachWeight));dye=mix(d0,dye,attachWeight);
  }
@@ -190,6 +192,7 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
     stamp = "";
   const clothSurface = createSurface(scene);
   const uniforms = {
+    clothPose:{value:new T.Matrix4()},clothInverse:{value:new T.Matrix4()},
     windingPass:{value:false},transport:{value:paths},...clothSurface.uniforms,
     localRows: { value: new T.Vector4() },
     localGrid: { value: new T.Vector4(0, 0, 0, 0) },
@@ -784,7 +787,25 @@ export function tubes(canvas: HTMLCanvasElement, world: World, layers: Layers) {
             );
           }
           hem.value=shot?shot.edge:1e9
+          if(shot?.editorial){
+            const {left,corner,angle,edge}=shot
+            mesh.rotation.z=angle
+            mesh.position.set(corner-left*Math.cos(angle)-edge*Math.sin(angle),
+              -edge-left*Math.sin(angle)+edge*Math.cos(angle),0)
+            lines.rotation.copy(mesh.rotation)
+            lines.position.copy(mesh.position)
+          }
+          if(shot){
+            mesh.updateMatrix()
+            uniforms.clothPose.value.copy(mesh.matrix)
+            uniforms.clothInverse.value.copy(mesh.matrix).invert()
+          }
           cotton.render(renderer,scene,selected,mesh,d.diameter)
+          if(shot?.editorial){
+            mesh.rotation.z=lines.rotation.z=0
+            mesh.position.set(0,0,0)
+            lines.position.set(0,0,0)
+          }
 
           if(shot&&plan&&o.yarns){
             lamp.copy(key);ambient.copy(fill);ballFill.copy(cotton.fill)

@@ -44,9 +44,10 @@ export type Plan=ReturnType<typeof planEnds>
 export function framingEnd(plan:Plan,p:number,o:Ending,edge:number,initialTop:number,initialZoom:number){
  const {height:h,width:w,scale,portrait}=plan
  const reveal=phase(p,0,o.reveal),finish=phase(p,.95,1)
- const zoom=mix(initialZoom,1,reveal)+ (scale-1)*phase(p,o.reveal,.88)*(1-.028*finish)
- const strip=.195-.058*reveal+.04*portrait+.021*finish
- const top=mix(initialTop,edge-h*strip/zoom,reveal)
+ const editorial=phase(p,.74,1),mobile=h>w
+ const baseZoom=mix(initialZoom,1,reveal)+ (scale-1)*phase(p,o.reveal,.88)*(1-.028*finish)
+ const strip=mix(.195-.058*reveal+.04*portrait+.021*finish,mobile?.345:.265,editorial)
+
  const progress=clamp((p-o.wind)/(1-o.settle*.5-o.wind))
  // Spend more of the early gathering interval laying down the inner turns.
  // Keep the existing acceleration at onset and the same final turn count.
@@ -57,6 +58,11 @@ export function framingEnd(plan:Plan,p:number,o:Ending,edge:number,initialTop:nu
  const wound=rate+.16*k*k*(1-k)
  const reach=plan.radii.map((r,i)=>((1+o.irregular)*r+plan.diameters[i])*scale)
  const fit=Math.min(1,w*(.40+.05*portrait)/Math.max(...reach,1),.245*h/Math.max(...reach,1))
+ // Move the camera, keeping the existing world radii and winding pitch.
+ const radius=Math.max(...reach)*fit/scale
+ const targetZoom=Math.min(w*(mobile?.248:.153),h*(mobile?.163:.226))/Math.max(radius,.001)
+ const zoom=mix(baseZoom,targetZoom,editorial)
+ const top=mix(initialTop,edge-h*strip/zoom,reveal)
  const bounds=reach.map(r=>r*fit)
  const spacing=Math.max((bounds[0]+bounds[1])*zoom/scale+.036*w,((o.blueX-o.ivoryX)*o.separation+.155*portrait)*w)
  const mid=(o.blueX+o.ivoryX)*.5*w
@@ -66,9 +72,21 @@ export function framingEnd(plan:Plan,p:number,o:Ending,edge:number,initialTop:nu
   const x=Math.max(margin,Math.min(w-margin,mid+sign*spacing*.5))
   const y=Math.max(strip*h+bounds[i]+.04*h,Math.min(h*.935-bounds[i],
     h*((i?o.blueY:o.ivoryY)-.036*(1-phase(p,1-o.settle,1))+sign*.02*portrait)))
-  return {x:plan.center+(x-w/2)/zoom,y:top+y/zoom,z:-sign*radius*o.offset,radius}
+  const tx=mobile?(i?.719:.311):(i?.844:.613)
+  const ty=mobile?(i?.658:.785):(i?.524:.708)
+  return {x:plan.center+(mix(x,w*tx,editorial)-w/2)/zoom,y:top+mix(y,h*ty,editorial)/zoom,
+    z:-sign*radius*(o.offset+editorial*.34),radius}
  })
- return {zoom,top,centers,edge,wound}
+ // Rotate the live cloth about its lower left corner. Keep the visible
+ // corner and all strand roots in the same coordinate system.
+ const angle=editorial*(mobile?-.72:Math.min(.235,.46*h/w))
+ const left=plan.center-w/2
+ const corner=mix(left,plan.center+w*(mobile?.136:.047)/zoom,editorial)
+ function anchor(x:number,fraction:number){
+  const u=mix(x-left,w*fraction/zoom,editorial)
+  return {x:corner+Math.cos(angle)*u,y:edge-Math.sin(angle)*u,z:0}
+ }
+ return {zoom,top,centers,edge,wound,editorial,angle,left,corner,anchor,mobile}
 }
 export type CameraEnd=ReturnType<typeof framingEnd>
 
@@ -111,16 +129,19 @@ export function spool(plan:Plan,cam:CameraEnd,side:number,o:Ending,p:number){
           z:c.z+radial.z*x+binormal.z*z}
  }
  const tip=coil(head)
- const root=plan.center+sign*w*(side?.25:.225)
+ const pin=cam.anchor(plan.center+sign*w*(side?.25:.225),side?(cam.mobile?.207:.277):.084)
+ const root=pin.x
+
  const wave=Math.sin(cam.wound*21+side)*.013
  const bow=Math.min(w*.12,h*.16)*o.curve*(1.32-o.tension)*o.tail/.28
- const arm=Math.min(h*.138,(tip.y-cam.edge)*.44)
+ const sweep=mix(sign*bow*.34,side?w*(cam.mobile?.178:.121):-w*(cam.mobile?.415:.23),cam.editorial)
+ const arm=Math.min(h*.138,(tip.y-pin.y)*.44)
  // Cubic ends with the same tangent as the first turn on the spool.
  function feed(t:number){
   const a=1-t,b=3*t*a*a,f=3*t*t*a
-  return {x:root*a**3+(root+sign*bow*.34)*b+(tip.x-tangent.x*arm)*f+tip.x*t**3+
+  return {x:root*a**3+(root+sweep)*b+(tip.x-tangent.x*arm)*f+tip.x*t**3+
     sign*(bow*.36+w*wave)*Math.sin(2*Math.PI*t)*a*t*3,
-    y:cam.edge*a**3+(cam.edge+h*.21)*b+(tip.y-tangent.y*arm)*f+tip.y*t**3,
+    y:pin.y*a**3+(pin.y+h*mix(.21,.10,cam.editorial))*b+(tip.y-tangent.y*arm)*f+tip.y*t**3,
     z:tip.z*smooth(t)+Math.sin(Math.PI*t)*a*o.depth*h*.05}
  }
  return {feed,coil,head,turns,d,tip,radius:c.radius*Math.sqrt((head+o.core)/(turns+o.core))}
@@ -150,7 +171,10 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
  const spread=1/Math.max(.13,1-cam.wound)
  const offset=.24*Math.tanh(lane*spread*2.15)
  const hem=plan.center+w*((e.side?.25:-.25)+offset)
- const rest=h*(.035+.099*e.r+.024*e.tilt)
+ const pin=cam.anchor(hem,.04+.26*(lane+.5))
+ const reach=.31+.47*e.r+.11*e.tilt
+ const drop=Math.max(0,c.y-pin.y-sp.radius*.85)*reach
+ const slackX=(e.drift*.12+.064*Math.sin(e.seed))*bend*o.curve
  function loose(t:number){
   const wave=Math.sin(t*4.7+e.seed)*.045+e.drift*.19
   const x=e.x+t*t*(bend*wave*(.14+.86*lift)+(e.x-plan.center)*(o.spacing-1))
@@ -158,8 +182,8 @@ export function gather(e:Track,plan:Plan,p:number,o:Ending,cam:CameraEnd,sp:Retu
   const initial={x:x+lift*(1-group)*bend*.08*Math.sin(t*5+lane*6)*t,y,z:e.drift*h*.09*o.depth*t}
   if(e.connector)return blend(initial,sp.feed(t),group)
   return blend(initial,{
-   x:hem+bend*.024*e.drift*t*t,
-   y:cam.edge+rest*t,
+   x:pin.x+(c.x-pin.x)*reach*.76*t*t+slackX*Math.sin(Math.PI*t),
+   y:pin.y+drop*t+bend*.034*e.tilt*Math.sin(Math.PI*t),
    z:h*o.depth*e.drift*.025*t},group)
  }
  if(e.connector){
