@@ -31,9 +31,11 @@ export function explorer(
     key = false;
     hover = false;
   };
+  let moved=false
   const move = (e: PointerEvent) => {
     if (e.pointerType === "touch" || !e.isPrimary) return;
     if (settings().freeze && placed) return;
+    if(e.type==="pointermove")moved=true
     placed = true;
     if (e.type === "pointermove") muted = false;
     if (!hover || touch) {
@@ -165,6 +167,11 @@ export function explorer(
     el.style.cursor = "";
   }
   return {
+    exploring(){
+      const active=target>0&&(held||key||moved)
+      moved=false
+      return active
+    },
     dispose() {
       reset();
       clear();

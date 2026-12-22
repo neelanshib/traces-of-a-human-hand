@@ -21,6 +21,8 @@ import { initial, identify, projectLayers, type Parameters } from "./spatial";
 import "./style.css";
 import { frames, type Framing } from "./framing";
 import "./hero.css";
+import {copy,narrative} from "./narrative";
+import "./narrative.css";
 const frameFields: Record<keyof Framing, [string, number, number, number]> = {
   width: ["Clear width (%)", 40, 76, 1],
   height: ["Clear height (%)", 24, 54, 1],
@@ -186,7 +188,7 @@ function Lab() {
   const travelRef = useRef(0);
  const [finish,setFinish]=useState(ending)
  const finishRef=useRef(finish);finishRef.current=finish
- const closing=useRef<HTMLElement>(null)
+ const story=useRef<HTMLDivElement>(null),cue=useRef(narrative())
  const endRef=useRef(0),progressBar=useRef<HTMLInputElement>(null),endText=useRef<HTMLOutputElement>(null)
  const endPixels=()=>Math.round(innerHeight*finishRef.current.distance/100)
  const endingStart=()=>document.documentElement.scrollHeight-innerHeight-endPixels()
@@ -667,10 +669,6 @@ function Lab() {
  const endProgress=a.simple?Math.round(rawEnd*4)/4:rawEnd
  const advancing=endRef.current!==rawEnd
  endRef.current=rawEnd
- if(closing.current&&(advancing||a.dirty)){
-  closing.current.style.setProperty("--finish",String(endProgress))
-  closing.current.dataset.visible=String(endProgress>.855)
- }
  if((advancing||a.dirty)&&progressBar.current&&endText.current){
  progressBar.current.value=String(rawEnd*100)
  endText.current.value=(100*rawEnd).toFixed(1)+"%"
@@ -961,6 +959,16 @@ function Lab() {
         a.feel.cursorSize,
         readLens.current,
       );
+      const active=cue.current(a.progress,a.weaving,travel,rawEnd,lensInput.exploring(),g.enabled)
+      if(story.current){
+        const node=story.current
+        if(node.dataset.act!==active){
+          node.dataset.leaving=active==="none" ? node.dataset.act??"" : ""
+          node.dataset.act=active
+        }
+        // Cut off any pending exit on a jump into active weaving or winding.
+        if(((a.weaving>0&&a.weaving<100)||rawEnd>0)&&active==="none"&&node.dataset.leaving!=="ending"&&node.dataset.leaving)node.dataset.leaving=""
+      }
       frame = requestAnimationFrame(loop);
     }
     resize();
@@ -1080,21 +1088,14 @@ function Lab() {
         ref={overlay}
         style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
       />
-      {textOn && <section className="closing" ref={closing}>
-        <small>TRACES OF A HUMAN HAND</small>
-        <h2>The hand leaves.<br/>The trace remains.</h2>
-        <p>Held within every fibre, every crossing, every weave.</p>
-      </section>}
-      {textOn && (
+      {textOn && <div ref={story} className="story" data-reduced={simple}>
         <main
           ref={title}
           className="hero"
           style={{
             top: f.y + "%",
             left: f.x + "%",
-            opacity: simple
-              ? Number(progress < 50)
-              : Math.max(0, 1 - progress / 19),
+
           }}
         >
           <h1
@@ -1105,18 +1106,24 @@ function Lab() {
               letterSpacing: type.tracking / 100 + "em",
             }}
           >
-            Traces of a<br />
-            Human Hand
+            {copy.hero[0]}<br />{copy.hero[1]}
           </h1>
           <p
             style={{
               fontSize: "calc(var(--subtitle) * " + type.subtitle / 100 + ")",
             }}
           >
-            Everything we touch carries something of us.
+            {copy.hero[2]}
           </p>
         </main>
-      )}
+        <div className="whisper gesture"><p>{copy.gesture}</p></div>
+        <div className="whisper detail"><h2>{copy.detail[0]}</h2><p>{copy.detail[1]}</p></div>
+        <section className="closing">
+          <small>{copy.ending[0]}</small>
+          <h2><span>{copy.ending[1]}</span><br/><span>{copy.ending[2]}</span></h2>
+          <p>{copy.ending[3]}</p>
+        </section>
+      </div>}
       {progress < 9 && (
         <a
           className="cue"
